@@ -95,6 +95,10 @@ class Opts {
     public $acore_security_logging="0";
     public $acore_allow_old_passwords="0";
     public $acore_geoip_lookup="0";
+    // Which service resolves login countries: "ip-api" or "internetdata".
+    public $acore_geoip_provider="ip-api";
+    // Optional, used by the "internetdata" provider only.
+    public $acore_internetdata_api_key="";
     public $acore_totp_master_secret="";
 
     public function __get($property) {
