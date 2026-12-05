@@ -219,7 +219,7 @@ function acore_geoip_provider(): string {
 }
 
 // InternetData answers a burst with 429 and Retry-After; a key's used-up quota is a 429 without
-// one, which holds until it resets at the next UTC midnight.
+// one, so lookups pause until the next UTC day and try again.
 function acore_geoip_internetdata_note_limit($response): void {
     if ((int) wp_remote_retrieve_response_code($response) !== 429) {
         return;
