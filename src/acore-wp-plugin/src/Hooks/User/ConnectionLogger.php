@@ -195,8 +195,13 @@ function acore_geoip_known_country($ip) {
     return $c ?: null;
 }
 
+// Each provider has its own cooldown, so switching provider is not held up by the other's.
+function acore_geoip_blocked_key(): string {
+    return acore_geoip_provider() === 'internetdata' ? 'acore_geoip_blocked_internetdata' : 'acore_geoip_blocked';
+}
+
 function acore_geoip_is_blocked(): bool {
-    return (bool) get_transient('acore_geoip_blocked');
+    return (bool) get_transient(acore_geoip_blocked_key());
 }
 
 // Honour ip-api rate-limit headers: if X-Rl hits 0, stop calling for X-Ttl seconds.
@@ -213,13 +218,18 @@ function acore_geoip_provider(): string {
     return get_option('acore_geoip_provider', 'ip-api') === 'internetdata' ? 'internetdata' : 'ip-api';
 }
 
-// InternetData answers a burst with 429 and Retry-After; a used-up quota is a 429 without one.
+// InternetData answers a burst with 429 and Retry-After; a key's used-up quota is a 429 without
+// one, which holds until it resets at the next UTC midnight.
 function acore_geoip_internetdata_note_limit($response): void {
     if ((int) wp_remote_retrieve_response_code($response) !== 429) {
         return;
     }
     $retry = (int) wp_remote_retrieve_header($response, 'retry-after');
-    set_transient('acore_geoip_blocked', 1, $retry > 0 ? $retry : HOUR_IN_SECONDS);
+    set_transient(
+        'acore_geoip_blocked_internetdata',
+        1,
+        $retry > 0 ? $retry : DAY_IN_SECONDS - (time() % DAY_IN_SECONDS)
+    );
 }
 
 // One InternetData lookup. Returns the ISO country code, '' when it answered with no
