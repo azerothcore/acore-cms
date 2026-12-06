@@ -124,7 +124,12 @@ function initCharacterSelect() {
     const gift = select.form.querySelector("#acore_char_dest");
     if (isPreviewOnly() && gift && gift.value.trim() !== "") {
       const last = storageGet(`${STORAGE_PREFIX}character`);
-      select.value = last !== null && isCharacter(last) && hasOption(last) ? last : String(characters[0].guid);
+      const firstReal = Array.from(select.options).find((o) => !o.dataset.previewOnly);
+      const fallback = last !== null && isCharacter(last) && hasOption(last) ? last : firstReal?.value;
+      if (fallback !== undefined) {
+        select.value = fallback;
+        select.dispatchEvent(new Event("change"));
+      }
     }
   });
   select.addEventListener("change", () => {

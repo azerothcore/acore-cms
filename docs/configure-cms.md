@@ -93,7 +93,7 @@ It currently supports:
 - transmog itemsets under the `transmog-itemset` SKU
 - smartstone products with a forced NPC display id
 
-Logged-in players see the product on the character picked in the "Select the character" list, wearing that character's current gear (transmog included). Mounts are shown with the character riding them. The same list also has **No character (preview only)**, which shows the product alone: head, shoulder and weapon models by themselves, pets and mounts as the creature, any other item on a standard character with a race and gender switcher. To buy, the player still has to pick one of their characters. Deleted and banned characters are not listed. Pets and smartstone products always show the creature alone, whatever character is selected.
+Logged-in players see the product on the character picked in the "Select the character" list, wearing that character's current gear (transmog included). Mounts are shown with the character riding them. The same list also has **No character (preview only)**, which shows the product alone: head, shoulder and weapon models by themselves, pets and mounts as the creature, any other item on a standard character with a race and gender switcher. To buy, the player still has to pick one of their characters. Deleted and banned characters are not listed. Pets, smartstone products and items with a forced NPC display id that are not mounts always show the creature alone, whatever character is selected.
 
 The optional **Race** and **Gender** settings choose the standard character shown when no character is selected (Random picks one on each page load). **Force NPC displayid** and **Force item displayid** replace the model found for the item.
 
