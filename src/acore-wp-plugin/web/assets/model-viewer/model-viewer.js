@@ -118,6 +118,15 @@ function initCharacterSelect() {
     select.value = initial;
     select.dispatchEvent(new Event("change"));
   }
+  // Gifting needs no character of one's own, but the item cart check still wants a real one
+  // selected: when a gift name is typed, send the form with the last real character.
+  select.form?.addEventListener("submit", () => {
+    const gift = select.form.querySelector("#acore_char_dest");
+    if (isPreviewOnly() && gift && gift.value.trim() !== "") {
+      const last = storageGet(`${STORAGE_PREFIX}character`);
+      select.value = last !== null && isCharacter(last) && hasOption(last) ? last : String(characters[0].guid);
+    }
+  });
   select.addEventListener("change", () => {
     // "No character" is preview only, so the next product page starts again from a real character
     if (!isPreviewOnly()) {

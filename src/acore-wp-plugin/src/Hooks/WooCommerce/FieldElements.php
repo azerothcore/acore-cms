@@ -70,7 +70,7 @@ class FieldElements {
                     }
                     echo '<option value="' . $value->getGuid() . '" data-charicon="' . $value->getCharIconUrl() . '" data-classicon="' . $value->getClassIconUrl() . '">' . $value->getName() . '</option>';
                 endforeach;
-                // Lets the 3D viewer show the product alone; buying still needs a character (CartValidation rejects guid 0).
+                // Lets the 3D viewer show the product alone; adding to the cart refuses guid 0, so buying still needs a character.
                 if (ModelViewer::usesCharacterSelect()) {
                     echo '<option value="0" data-preview-only="1">' . esc_html__('No character (preview only)', 'acore-wp-plugin') . '</option>';
                 }
