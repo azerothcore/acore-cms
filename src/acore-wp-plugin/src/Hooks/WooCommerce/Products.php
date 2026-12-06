@@ -42,6 +42,8 @@ function add_custom_3d_checkbox_fields() {
     woocommerce_wp_select(array(
         'id'            => '_3d_race',
         'label'         => __('Race (optional)', 'woocommerce'),
+        'description'   => __('Race shown when no character is selected.', 'woocommerce'),
+        'desc_tip'      => 'true',
         'options'       => array(
             '1' => __('Human', 'woocommerce'),
             '2' => __('Orc', 'woocommerce'),
@@ -68,12 +70,6 @@ function add_custom_3d_checkbox_fields() {
         ),
     ));
 
-    woocommerce_wp_checkbox( array(
-        'id' => '_3d_single_item',
-        'label' => __('Show single item', 'woocommerce'),
-        'description' => __('Show 3D model of the single item (valid only for Head, Shoulder and Weapons).', 'woocommerce'),
-    ));
-
     echo '</div>';
 }
 
@@ -82,19 +78,15 @@ function save_3d_checkbox_field($post_id) {
     $enable_3d = isset($_POST['_custom_3d_checkbox']) ? 'yes' : 'no';
     update_post_meta($post_id, '_custom_3d_checkbox', $enable_3d);
 
-    $isSingleItem = isset($_POST['_3d_single_item']) ? 'yes' : 'no';
-    update_post_meta($post_id, '_3d_single_item', $isSingleItem);
+    update_post_meta($post_id, '_3d_npc_displayid', acore_3d_viewer_posted_number('_3d_npc_displayid'));
+    update_post_meta($post_id, '_3d_item_displayid', acore_3d_viewer_posted_number('_3d_item_displayid'));
+    update_post_meta($post_id, '_3d_race', acore_3d_viewer_posted_number('_3d_race'));
+    update_post_meta($post_id, '_3d_gender', acore_3d_viewer_posted_number('_3d_gender'));
+}
 
-    $custom_npc_text_input = isset($_POST['_3d_npc_displayid']) ? sanitize_text_field($_POST['_3d_npc_displayid']) : '';
-    update_post_meta($post_id, '_3d_npc_displayid', $custom_npc_text_input);
-
-    $custom_item_text_input = isset($_POST['_3d_item_displayid']) ? sanitize_text_field($_POST['_3d_item_displayid']) : '';
-    update_post_meta($post_id, '_3d_item_displayid', $custom_item_text_input);
-
-    $custom_select = isset($_POST['_3d_race']) ? sanitize_text_field($_POST['_3d_race']) : '';
-    update_post_meta($post_id, '_3d_race', $custom_select);
-
-    $custom_select = isset($_POST['_3d_gender']) ? sanitize_text_field($_POST['_3d_gender']) : '';
-    update_post_meta($post_id, '_3d_gender', $custom_select);
+// Empty string when the field is missing or empty, otherwise a non-negative integer as string.
+function acore_3d_viewer_posted_number($field) {
+    $value = isset($_POST[$field]) ? trim(sanitize_text_field(wp_unslash($_POST[$field]))) : '';
+    return $value === '' ? '' : (string) absint($value);
 }
 ?>

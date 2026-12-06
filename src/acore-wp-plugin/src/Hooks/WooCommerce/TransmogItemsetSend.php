@@ -34,6 +34,8 @@ class TransmogItemsetSend extends \ACore\Lib\WpClass {
             return;
         }
 
+        FieldElements::get3dViewer(intval($itemId), 'itemset');
+
         $current_user = wp_get_current_user();
 
         if ($current_user->exists()) {

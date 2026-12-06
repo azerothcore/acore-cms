@@ -1,0 +1,24 @@
+.acore-3d-viewer__canvas {
+  width: 100%;
+  aspect-ratio: 1 / 1;
+  background-color: #000;
+  overflow: hidden;
+}
+
+.acore-3d-viewer__controls {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5em 1em;
+  margin-top: 0.5em;
+}
+
+.acore-3d-viewer__controls[hidden],
+.acore-3d-viewer__status[hidden] {
+  display: none;
+}
+
+.acore-3d-viewer__status {
+  margin: 0.5em 0 0;
+  font-size: 0.9em;
+  opacity: 0.8;
+}
