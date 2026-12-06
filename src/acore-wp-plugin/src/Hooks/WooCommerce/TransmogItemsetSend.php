@@ -49,10 +49,10 @@ class TransmogItemsetSend extends \ACore\Lib\WpClass {
             <br>
             <br>
             <?php
-        }
-    }
         } else {
             FieldElements::loginPrompt();
+        }
+    }
 
     // SAVE INTO ITEM DATA
     // This code will store the custom fields ( for the product that is being added to cart ) into cart item data
