@@ -14,7 +14,7 @@ class FieldElements {
         $account = $accRepo->findOneByUsername($username);
         if (!$account) {
           // if the account does not exist in the core database
-          echo '<br><br><span style="color: #ff7961;">Please <a href="/wp-login.php">log-in</a> or <a href="/wp-login.php?action=register">register</a> an account.</span><br>';
+          self::loginPrompt();
           return;
         }
 
@@ -112,6 +112,10 @@ class FieldElements {
         </div>
         <?php
     }
+    public static function loginPrompt(): void {
+        echo '<br><br><span style="color: #ff7961;">Please <a href="/wp-login.php">log-in</a> or <a href="/wp-login.php?action=register">register</a> an account.</span><br>';
+    }
+
 
     public static function destAccount(): void {
         ?>

@@ -38,7 +38,7 @@ class TransmogItemSend extends \ACore\Lib\WpClass {
 
         $current_user = wp_get_current_user();
 
-        if ($current_user) {
+        if ($current_user->exists()) {
             FieldElements::charList($current_user->user_login);
             ?>
             <br>
@@ -51,6 +51,8 @@ class TransmogItemSend extends \ACore\Lib\WpClass {
             <br>
             <br>
             <?php
+        } else {
+            FieldElements::loginPrompt();
         }
     }
 

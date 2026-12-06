@@ -35,12 +35,12 @@ class CartValidation extends \ACore\Lib\WpClass {
             return true;
         }
 
-        $current_user = wp_get_current_user();
-
-        if (!$current_user) {
+        if (!is_user_logged_in()) {
             \wc_add_notice(__('You must be logged to buy it!', 'acore-wp-plugin'), 'error');
             return false;
         }
+
+        $current_user = wp_get_current_user();
 
         $activeSku = isset(self::$skuList[$sku]) ? $sku : "itemsend";
 

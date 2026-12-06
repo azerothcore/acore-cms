@@ -36,7 +36,7 @@ class TransmogItemsetSend extends \ACore\Lib\WpClass {
 
         $current_user = wp_get_current_user();
 
-        if ($current_user) {
+        if ($current_user->exists()) {
             FieldElements::charList($current_user->user_login);
             ?>
             <br>
@@ -51,6 +51,8 @@ class TransmogItemsetSend extends \ACore\Lib\WpClass {
             <?php
         }
     }
+        } else {
+            FieldElements::loginPrompt();
 
     // SAVE INTO ITEM DATA
     // This code will store the custom fields ( for the product that is being added to cart ) into cart item data
