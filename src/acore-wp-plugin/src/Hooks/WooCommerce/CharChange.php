@@ -4,6 +4,7 @@ namespace ACore\Hooks\WooCommerce;
 
 use ACore\Manager\ACoreServices;
 use ACore\Manager\Opts;
+use ACore\Utils\AcoreCharColors;
 
 class CharChange extends \ACore\Lib\WpClass {
 
@@ -29,19 +30,20 @@ class CharChange extends \ACore\Lib\WpClass {
         "char-change-customize" => 4,
     );
 
-    /** Playable races per faction (WotLK 3.3.5). */
-    private static $allianceRaces = [1, 3, 4, 7, 11];   // Human, Dwarf, Night Elf, Gnome, Draenei
-    private static $hordeRaces    = [2, 5, 6, 8, 10];   // Orc, Undead, Tauren, Troll, Blood Elf
+    /** Playable races of a faction ('alliance' / 'horde'), in race id order: also the race tables' column order. */
+    private static function factionRaces(string $faction): array {
+        return array_keys(array_filter(AcoreCharColors::RACE_FACTION, function ($raceFaction) use ($faction) {
+            return $raceFaction === $faction;
+        }));
+    }
 
-    private static $raceNames = [
-        1 => 'Human', 2 => 'Orc', 3 => 'Dwarf', 4 => 'Night Elf', 5 => 'Undead',
-        6 => 'Tauren', 7 => 'Gnome', 8 => 'Troll', 10 => 'Blood Elf', 11 => 'Draenei',
-    ];
+    private static function raceName(int $race): string {
+        return AcoreCharColors::RACE_NAMES[$race] ?? ('race ' . $race);
+    }
 
-    private static $classNames = [
-        1 => 'Warrior', 2 => 'Paladin', 3 => 'Hunter', 4 => 'Rogue', 5 => 'Priest',
-        6 => 'Death Knight', 7 => 'Shaman', 8 => 'Mage', 9 => 'Warlock', 11 => 'Druid',
-    ];
+    private static function className(int $class): string {
+        return AcoreCharColors::CLASS_NAMES[$class] ?? ('class ' . $class);
+    }
 
     /** Races that can be each class (WotLK 3.3.5). Filter: acore_char_change_class_races. */
     private static function classRaces(): array {
@@ -72,14 +74,14 @@ class CharChange extends \ACore\Lib\WpClass {
         if (!isset($classRaces[$class])) {
             return null;   // unknown (custom) class: leave it to the server
         }
-        $alliance = in_array($race, self::$allianceRaces, true);
-        $horde    = in_array($race, self::$hordeRaces, true);
+        $alliance = in_array($race, self::factionRaces('alliance'), true);
+        $horde    = in_array($race, self::factionRaces('horde'), true);
         if (!$alliance && !$horde) {
             return null;   // unknown (custom) race
         }
 
-        $own   = $alliance ? self::$allianceRaces : self::$hordeRaces;
-        $other = $alliance ? self::$hordeRaces : self::$allianceRaces;
+        $own   = $alliance ? self::factionRaces('alliance') : self::factionRaces('horde');
+        $other = $alliance ? self::factionRaces('horde') : self::factionRaces('alliance');
         $candidates = $sku === 'char-change-race'
             ? array_diff(array_intersect($own, $classRaces[$class]), [$race])
             : array_intersect($other, $classRaces[$class]);
@@ -87,8 +89,8 @@ class CharChange extends \ACore\Lib\WpClass {
             return null;
         }
 
-        $raceName  = self::$raceNames[$race] ?? ('race ' . $race);
-        $className = self::$classNames[$class] ?? ('class ' . $class);
+        $raceName  = self::raceName($race);
+        $className = self::className($class);
         if ($sku === 'char-change-race') {
             return sprintf(
                 __('%1$s %2$s can\'t change race: no other %3$s race can be a %2$s.', 'acore-wp-plugin'),
@@ -106,17 +108,17 @@ class CharChange extends \ACore\Lib\WpClass {
      * Race change: the other races of its faction. Faction change: the races of the other faction.
      */
     private static function raceOptions($sku, int $race, int $class): array {
-        $alliance = in_array($race, self::$allianceRaces, true);
-        if (!$alliance && !in_array($race, self::$hordeRaces, true)) {
+        $alliance = in_array($race, self::factionRaces('alliance'), true);
+        if (!$alliance && !in_array($race, self::factionRaces('horde'), true)) {
             return [];
         }
-        $own     = $alliance ? self::$allianceRaces : self::$hordeRaces;
-        $targets = $sku === 'char-change-race' ? $own : ($alliance ? self::$hordeRaces : self::$allianceRaces);
+        $own     = $alliance ? self::factionRaces('alliance') : self::factionRaces('horde');
+        $targets = $sku === 'char-change-race' ? $own : ($alliance ? self::factionRaces('horde') : self::factionRaces('alliance'));
         $classRaces = self::classRaces();
-        $className  = self::$classNames[$class] ?? ('class ' . $class);
+        $className  = self::className($class);
         $options = [];
         foreach ($targets as $target) {
-            $targetName = self::$raceNames[$target] ?? ('race ' . $target);
+            $targetName = self::raceName($target);
             if ($target === $race) {
                 $options[$target] = __('Current race', 'acore-wp-plugin');
             } elseif (isset($classRaces[$class]) && !in_array($target, $classRaces[$class], true)) {
@@ -177,14 +179,14 @@ class CharChange extends \ACore\Lib\WpClass {
                 if (empty($options)) {
                     continue;
                 }
-                $key = in_array(array_key_first($options), self::$allianceRaces, true) ? 'alliance' : 'horde';
+                $key = in_array(array_key_first($options), self::factionRaces('alliance'), true) ? 'alliance' : 'horde';
                 $groups[$key][] = [$char, $options];
                 $reason = self::serviceBlockReason($serviceSku, $char->getRace(), $char->getClass());
                 if ($reason !== null) {
                     $reasons[$char->getGuid()][] = $reason;
                 }
             }
-            foreach (['alliance' => self::$allianceRaces, 'horde' => self::$hordeRaces] as $key => $races) {
+            foreach (['alliance' => self::factionRaces('alliance'), 'horde' => self::factionRaces('horde')] as $key => $races) {
                 if (!empty($groups[$key])) {
                     self::availabilityTable($races, $groups[$key], $nameChars);
                 }
@@ -205,7 +207,7 @@ class CharChange extends \ACore\Lib\WpClass {
             . '<colgroup><col style="width: ' . $nameWidth . ';">' . str_repeat('<col style="width: 72px;">', $columns) . '</colgroup>'
             . '<thead><tr><th style="' . $cell . '"></th>';
         foreach ($races as $race) {
-            $name = self::$raceNames[$race] ?? ('race ' . $race);
+            $name = self::raceName($race);
             echo '<th style="' . $cell . ' font-weight: normal;" title="' . esc_attr($name) . '">'
                 . FieldElements::charIconsHtml($race, 0, ACORE_URL_PLG . 'web/assets/race/' . $race . 'm.webp', '', 24) . '<br>'
                 . '<small>' . esc_html($name) . '</small></th>';
