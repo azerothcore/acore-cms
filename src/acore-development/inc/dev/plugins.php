@@ -70,8 +70,9 @@ function acore_theme_load_plugin_admin()
 
 /**
  * The wp-admin media functions some plugins call when they're activated: myCred 4.0.5 uploads its default point image
- * with wp_generate_attachment_metadata(), which WordPress only loads in WP-CLI, or in wp-admin after init. Both places
- * that activate plugins here run on init (after_switch_theme too), so without them any web request would fatal.
+ * with wp_generate_attachment_metadata(). wp-admin and WP-CLI load it only after init, and the after_switch_theme and
+ * administrator setup hooks activate plugins on init, so without these includes activating myCred there is a fatal
+ * error, in a web request or a WP-CLI run alike.
  */
 function acore_theme_load_activation_admin()
 {
