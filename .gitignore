@@ -1,28 +1,17 @@
 # exclude everything ...
-*
 # ...except
 !/.gitignore
 !*/
 
-!/**
-/srv/*
-!/srv/wordpress
-/srv/wordpress/wp-config.php
-/srv/wordpress/wp-content/*
-!/srv/wordpress/wp-content/plugins
-/srv/wordpress/wp-content/plugins/*
-!/srv/wordpress/wp-content/plugins/askimet
-!/srv/wordpress/wp-content/plugins/acore-wp-plugin
-!/srv/wordpress/wp-content/plugins/wp-graph*
-!/srv/wordpress/wp-content/themes/
-/srv/wordpress/wp-content/themes/*
-!/srv/wordpress/wp-content/themes/twenty*
-
 /var
+/srv
 
 /conf/*
 !/conf/dist
-
+!/conf/init
+/conf/init/*
+!/data/plugins
+/data/plugins/*
 
 /docker-compose.*.yml
 !docker-compose.default.yml
@@ -67,7 +56,8 @@ patches-*
 # exclude in all levels
 nbproject/private/
 .sync.ffs_db
-/.vscode/
+/.vscode/*
+!/.vscode/extensions.json
 
 #
 # Eclipse
@@ -108,4 +98,6 @@ package-lock.json
 #
 
 data/sql
+
+!.gitkeep
 

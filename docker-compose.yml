@@ -1,10 +1,8 @@
-version: '3.7'
-
 services:
   wp-db:
     restart: unless-stopped
     image: mysql:8
-    command: 'mysqld --default-authentication-plugin=mysql_native_password'
+    command: "mysqld --mysql-native-password=ON --binlog_expire_logs_seconds=259200"
     volumes:
       - mysql-data:/var/lib/mysql
       - ./data:/data/
@@ -17,18 +15,22 @@ services:
       - .env.docker
     environment:
       DOCKER_CONTAINER: 1
-      MYSQL_ROOT_PASSWORD: flkdsjalfh
-      MYSQL_DATABASE: wordpress
-      MYSQL_USER: wordpress
-      MYSQL_PASSWORD: wordpress
+      MYSQL_ROOT_PASSWORD: ${DOCKER_WORDPRESS_DB_ROOT_PASSWORD:-flkdsjalfh}
+      MYSQL_DATABASE: ${DOCKER_WORDPRESS_DB_NAME:-wordpress}
+      MYSQL_USER: ${DOCKER_WORDPRESS_DB_USER:-wordpress}
+      MYSQL_PASSWORD: ${DOCKER_WORDPRESS_DB_PASSWORD:-wordpress}
     networks:
       - local-private-net
+      - ac-network
     healthcheck:
-        test: mysqladmin ping -h 127.0.0.1 -u $$MYSQL_USER --password=$$MYSQL_PASSWORD
+      test: mysqladmin ping -h 127.0.0.1 -u $$MYSQL_USER --password=$$MYSQL_PASSWORD
+      interval: 5s
+      timeout: 10s
+      retries: 30
     cap_add:
-      - SYS_NICE  # CAP_SYS_NICE
+      - SYS_NICE # CAP_SYS_NICE
   php:
-    restart: unless-stopped
+    restart: ${DOCKER_PHP_RESTART:-unless-stopped}
     build:
       context: .
       dockerfile: data/docker/Wordpress.Dockerfile
@@ -36,13 +38,18 @@ services:
         USER_ID: ${DOCKER_USER_ID:-1000}
         GROUP_ID: ${DOCKER_GROUP_ID:-1000}
     depends_on:
-      - wp-db
-    working_dir: "/var/www/html"
+      wp-db:
+        condition: service_healthy
+      redis:
+        condition: service_started
     volumes:
       - type: bind
         source: ${DOCKER_CONF_PHP_PATH:-./conf/dist/php-conf/upload.ini}
         target: /usr/local/etc/php/conf.d/upload.ini
-      - ./srv/wordpress:/var/www/html
+      - ./src/acore-wp-plugin:/var/www/html/wp-content/plugins/acore-wp-plugins
+      - ${DOCKER_WORDPRESS_SRC_PATH:-wordpress-src}:/var/www/html
+      - ./apps:/usr/local/bin/apps
+      - ${DOCKER_CONF_INIT_PATH:-./conf/init}:/conf/init:ro
     env_file:
       # environment variables are retrieved by this file
       # NOTE: you can add more variables to the .env file but
@@ -50,18 +57,38 @@ services:
       - .env.docker
     environment:
       DOCKER_CONTAINER: 1
+      ENVIRONMENT: ${DOCKER_ENVIRONMENT:-production}
+      WORDPRESS_URL: ${DOCKER_WORDPRESS_URL:-http://localhost}
+      WORDPRESS_TITLE: ${DOCKER_WORDPRESS_TITLE:-ACoreCMS}
+      WORDPRESS_MULTISITE: ${DOCKER_WORDPRESS_MULTISITE:-true}
+      WORDPRESS_MULTISITE_USE_SUBDOMAINS: ${DOCKER_WORDPRESS_MULTISITE_USE_SUBDOMAINS:-false}
+      WORDPRESS_ADMIN_USER: ${DOCKER_WORDPRESS_ADMIN_USER:-admin}
+      WORDPRESS_ADMIN_PASSWORD: ${DOCKER_WORDPRESS_ADMIN_PASSWORD:-admin}
+      WORDPRESS_ADMIN_EMAIL: ${DOCKER_WORDPRESS_ADMIN_EMAIL:-admin@example.com}
       WORDPRESS_DB_HOST: wp-db:3306
-      WORDPRESS_DB_USER: wordpress
-      WORDPRESS_DB_PASSWORD: wordpress
+      WORDPRESS_DB_USER: ${DOCKER_WORDPRESS_DB_USER:-wordpress}
+      WORDPRESS_DB_PASSWORD: ${DOCKER_WORDPRESS_DB_PASSWORD:-wordpress}
       PHP_OPCACHE_VALIDATE_TIMESTAMPS: 1
       _OPCACHE_MAX_ACCELERATED_FILES: 100000
       PHP_OPCACHE_MEMORY_CONSUMPTION: 64
       PHP_OPCACHE_MAX_WASTED_PERCENTAGE: 5
+      DOCKER_USER_ID: ${DOCKER_USER_ID:-1000}
+      DOCKER_GROUP_ID: ${DOCKER_GROUP_ID:-1000}
     networks:
       - local-private-net
+      - ac-network
+    # allow the container to access the host machine
+    # this is useful for development purposes, e.g. to access the database/AC server running on the host
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
+    healthcheck:
+      test: ["CMD", "/usr/local/bin/apps/init/healthcheck.sh"]
+      interval: 5s
+      timeout: 10s
+      retries: 30
   web.local:
     restart: unless-stopped
-    image: nginx
+    image: nginx:1.30.7
     env_file:
       # environment variables are retrieved by this file
       # NOTE: you can add more variables to the .env file but
@@ -70,12 +97,15 @@ services:
     environment:
       DOCKER_CONTAINER: 1
     depends_on:
-      - php
+      php:
+        condition: service_healthy
     volumes:
       - ${DOCKER_CONF_NGINX_PATH:-./conf/dist/nginx-conf}:/etc/nginx/conf.d/
       - ${DOCKER_CONF_CERTS_PATH:-./conf/dist/certs/}:/etc/nginx/certs/
-      - ./srv/wordpress:/var/www/html
+      - ${DOCKER_CONF_CERTS_PATH:-./data/plugins/}:/tmp/plugins
       - ./var/logs:/var/log/nginx
+      - ${DOCKER_WORDPRESS_SRC_PATH:-wordpress-src}:/var/www/html:ro
+      - ./src/acore-wp-plugin:/var/www/html/wp-content/plugins/acore-wp-plugins
     extra_hosts:
       - "web.local:127.0.0.1"
     ports:
@@ -87,12 +117,36 @@ services:
     networks:
       - local-private-net
       - local-shared-net
+      - ac-network
+  redis:
+    image: redis:alpine
+    networks:
+      - local-private-net
+    expose:
+      - "6379"
+  acore-cms-maintenance:
+    image: nginx:1.30.7
+    environment:
+      DOCKER_CONTAINER: 1
+      MAINTENANCE_MODE: "true"
+    volumes:
+      - ${DOCKER_CONF_CERTS_PATH:-./conf/dist/certs/}:/etc/nginx/certs/
+      - ${DOCKER_CONF_NGINX_MAINTENANCE_CONF:-./conf/dist/maintenance/conf}:/etc/nginx/conf.d/
+      - ${DOCKER_CONF_NGINX_MAINTENANCE_HTML:-./conf/dist/maintenance/html}:/var/www/html
+    ports:
+      - ${DOCKER_HTTP_PORTS:-80:80}
+      - ${DOCKER_HTTPS_PORTS:-443:443}
+    profiles: [maintenance]
+
 networks:
   local-shared-net:
     name: local-shared-net
     driver: bridge
   local-private-net:
     driver: bridge
+  ac-network:
+    name: ${DOCKER_AC_NETWORK_NAME:-azerothcore-wotlk_ac-network} # default network name if you use the docker setup of ac
+    external: ${DOCKER_AC_NETWORK_EXTERNAL:-false}
 volumes:
   mysql-data:
-
+  wordpress-src:
