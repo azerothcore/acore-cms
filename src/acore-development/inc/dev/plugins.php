@@ -3,8 +3,10 @@
  * The plugins the CMS needs (the ones the ACore plugin lists as required): installed from wordpress.org when
  * missing and activated - for the whole network on multisite.
  *
- * Happens on any page load (no user input is involved: the list below, from wordpress.org only). A failed download is
- * retried at most every 10 minutes; the reason is shown on the ACore Development page.
+ * Happens when switching to this theme, on an administrator's page load until the test shop setup has completed
+ * (setup.php), and with wp acore-dev setup, which Docker runs at start. No user input is involved: the list below, from
+ * wordpress.org only. A failed download is retried at most every 10 minutes; administrators see the reason on the
+ * ACore Development page.
  */
 
 defined('ABSPATH') || exit;
@@ -64,6 +66,18 @@ function acore_theme_plugin_version_for_wordpress($slug)
 function acore_theme_load_plugin_admin()
 {
     require_once ABSPATH . 'wp-admin/includes/plugin.php';
+}
+
+/**
+ * The wp-admin media functions some plugins call when they're activated: myCred 4.0.5 uploads its default point image
+ * with wp_generate_attachment_metadata(), which WordPress only loads in wp-admin. Without them, activating it from
+ * WP-CLI or a front-end request is a fatal error.
+ */
+function acore_theme_load_activation_admin()
+{
+    require_once ABSPATH . 'wp-admin/includes/file.php';
+    require_once ABSPATH . 'wp-admin/includes/media.php';
+    require_once ABSPATH . 'wp-admin/includes/image.php';
 }
 
 /** installed | active | missing, for a required plugin's main file. */
@@ -157,6 +171,7 @@ function acore_theme_ensure_plugins(&$log, $allowInstall)
                 continue;
             }
         }
+        acore_theme_load_activation_admin();
         $result = activate_plugin($file, '', is_multisite());
         if (is_wp_error($result)) {
             $log[] = "$name could not be activated: " . $result->get_error_message();
