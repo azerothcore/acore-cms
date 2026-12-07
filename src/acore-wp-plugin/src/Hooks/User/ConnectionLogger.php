@@ -195,8 +195,13 @@ function acore_geoip_known_country($ip) {
     return $c ?: null;
 }
 
+// Each provider has its own cooldown, so switching provider is not held up by the other's.
+function acore_geoip_blocked_key(): string {
+    return acore_geoip_provider() === 'internetdata' ? 'acore_geoip_blocked_internetdata' : 'acore_geoip_blocked';
+}
+
 function acore_geoip_is_blocked(): bool {
-    return (bool) get_transient('acore_geoip_blocked');
+    return (bool) get_transient(acore_geoip_blocked_key());
 }
 
 // Honour ip-api rate-limit headers: if X-Rl hits 0, stop calling for X-Ttl seconds.
@@ -206,6 +211,64 @@ function acore_geoip_note_headers($response): void {
     if ($rl !== '' && (int) $rl <= 0) {
         set_transient('acore_geoip_blocked', 1, max(1, (int) $ttl));
     }
+}
+
+// "ip-api" unless the setting names InternetData.
+function acore_geoip_provider(): string {
+    return get_option('acore_geoip_provider', 'ip-api') === 'internetdata' ? 'internetdata' : 'ip-api';
+}
+
+// InternetData answers a burst with 429 and Retry-After; a key's used-up quota is a 429 without
+// one, so lookups pause until the next UTC day and try again.
+function acore_geoip_internetdata_note_limit($response): void {
+    if ((int) wp_remote_retrieve_response_code($response) !== 429) {
+        return;
+    }
+    $retry = (int) wp_remote_retrieve_header($response, 'retry-after');
+    set_transient(
+        'acore_geoip_blocked_internetdata',
+        1,
+        $retry > 0 ? $retry : DAY_IN_SECONDS - (time() % DAY_IN_SECONDS)
+    );
+}
+
+// One InternetData lookup. Returns the ISO country code, 'Local' for an address it calls a bogon
+// that the public-IP check lets through (a documentation range, a 6to4 address whose embedded
+// IPv4 is private or reserved, or a Teredo address whose server IPv4 is), '' when it answered
+// with no country, or null when the request failed (error, rate limit, any other status, or an
+// answer without a location).
+function acore_geoip_internetdata_country($ip): ?string {
+    $headers = ['Accept' => 'application/json'];
+    // The key is optional: without one the API still answers the country.
+    $key = trim((string) get_option('acore_internetdata_api_key', ''));
+    if ($key !== '') {
+        $headers['Authorization'] = 'Bearer ' . $key;
+    }
+
+    $response = wp_remote_get('https://api.internetdata.io/' . rawurlencode($ip), [
+        'timeout' => 3,
+        'headers' => $headers,
+    ]);
+    if (is_wp_error($response)) {
+        return null;
+    }
+    acore_geoip_internetdata_note_limit($response);
+    if ((int) wp_remote_retrieve_response_code($response) !== 200) {
+        return null;
+    }
+
+    $data = json_decode(wp_remote_retrieve_body($response), true);
+    if (!is_array($data['location'] ?? null)) {
+        return null;
+    }
+    if (($data['is_bogon'] ?? false) === true) {
+        return 'Local';
+    }
+    $country = $data['location']['country'] ?? null;
+    if (is_string($country) && preg_match('/^[A-Za-z]{2}$/', $country)) {
+        return strtoupper($country);
+    }
+    return '';
 }
 
 function acore_lookup_country($ip) {
@@ -220,9 +283,14 @@ function acore_lookup_country($ip) {
     if ($known) {
         return $known;
     }
-    // Inside an ip-api cooldown - defer to the backfill cron.
+    // Inside a provider cooldown - defer to the backfill cron.
     if (acore_geoip_is_blocked()) {
         return 'Unknown';
+    }
+
+    if (acore_geoip_provider() === 'internetdata') {
+        // '' (answered, no country) is stored as is; only a failed request is left for the backfill.
+        return acore_geoip_internetdata_country($ip) ?? 'Unknown';
     }
 
     $response = wp_remote_get("http://ip-api.com/json/{$ip}?fields=status,countryCode", [
@@ -241,7 +309,8 @@ function acore_lookup_country($ip) {
 }
 
 /* GeoIP backfill: resolve Unknown countries in the background, oldest first,
-   reusing known IPs and using the batch endpoint, within ip-api's limits. */
+   reusing known IPs and using the batch endpoint, within ip-api's limits.
+   InternetData's batch endpoint needs a paid plan, so it looks the same IPs up one by one. */
 add_filter('cron_schedules', function ($s) {
     if (!isset($s['acore_5min'])) {
         $s['acore_5min'] = ['interval' => 300, 'display' => 'Every 5 minutes (ACore)'];
@@ -298,7 +367,12 @@ function acore_geoip_backfill() {
         return;
     }
 
-    $toQuery  = array_slice(array_values(array_unique($toQuery)), 0, 100);
+    $toQuery = array_slice(array_values(array_unique($toQuery)), 0, 100);
+    if (acore_geoip_provider() === 'internetdata') {
+        acore_geoip_backfill_internetdata($table, $toQuery);
+        return;
+    }
+
     $response = wp_remote_post('http://ip-api.com/batch?fields=status,countryCode,query', [
         'timeout' => 5,
         'headers' => ['Content-Type' => 'application/json'],
@@ -324,6 +398,24 @@ function acore_geoip_backfill() {
                 $res['query']
             ));
         }
+    }
+}
+
+function acore_geoip_backfill_internetdata($table, array $ips): void {
+    global $wpdb;
+    foreach ($ips as $ip) {
+        $country = acore_geoip_internetdata_country($ip);
+        if ($country === null) {
+            // Failed or rate limited: leave the rest for the next run.
+            return;
+        }
+        // An answer with no country is stored as '', which the views show as Unknown, so the
+        // address leaves the backfill queue rather than being looked up again every run.
+        $wpdb->query($wpdb->prepare(
+            "UPDATE {$table} SET country = %s WHERE ip_address = %s AND country = 'Unknown'",
+            $country,
+            $ip
+        ));
     }
 }
 
