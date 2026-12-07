@@ -98,6 +98,22 @@ class CarbonCopy extends \ACore\Lib\WpClass {
                                 break;
                             }
 
+                            // the game account must exist: an empty reply must never stand for tickets nobody got
+                            try {
+                                $accountExists = (bool) ACoreServices::I()->getAcoreAccountIdByName($accountName);
+                            } catch (\Exception $e) {
+                                $message = sprintf("CarbonCopy tickets NOT added: %d ticket(s), the game account %s could not be looked up: %s", $item["qty"], $accountName, $e->getMessage());
+                                $logs->add("acore_log", $message);
+                                $order->add_order_note($message);
+                                break;
+                            }
+                            if (!$accountExists) {
+                                $message = sprintf("CarbonCopy tickets NOT added: %d ticket(s), no game account named %s", $item["qty"], $accountName);
+                                $logs->add("acore_log", $message);
+                                $order->add_order_note($message);
+                                break;
+                            }
+
                             // CCACCOUNTTICKETS replies nothing when the tickets were added; any reply text (amount
                             // refused, account not found) means they were NOT added. The server also sends that text as
                             // a sender SOAP fault ("SOAP-ENV:Client") when the command reports failure. Any other fault
@@ -107,7 +123,9 @@ class CarbonCopy extends \ACore\Lib\WpClass {
                             // anything is sent: not added, and the next items still run.
                             $unknownOutcome = false;
                             try {
-                                $reply = trim((string) $soap->addCCTickets($accountName, $item["qty"]));
+                                $res = $soap->addCCTickets($accountName, $item["qty"], $order_id);
+                                // false (no answer at all) is not a success either; an empty answer (""/null) is
+                                $reply = $res === false ? "no answer from the server" : trim((string) $res);
                                 $error = $soap->getSoap()->getLastError();
                                 if ($error !== null) {
                                     $reply = $error->getMessage();

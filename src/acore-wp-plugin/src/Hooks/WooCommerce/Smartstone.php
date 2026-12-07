@@ -13,23 +13,25 @@ class SmartstoneVanity extends \ACore\Lib\WpClass {
      */
     const ACCOUNT_WIDE_CATEGORIES = [2 /* Costume */, 9 /* Perk */];
 
+    /** [type, id] of a SmartStone SKU (any case), or false. Same rule as the product editor. */
     private static function getItemId($sku) {
-        if (!is_string($sku) || $sku === '') {
-            return false;
-        }
-        $parts = explode("_", $sku);
+        $parsed = SmartstoneProductAdmin::parseSku($sku);
+        return $parsed === null ? false : $parsed;
+    }
 
-        if (count($parts) < 3 || $parts[0] !== "smartstone" || !is_numeric($parts[1]) || !is_numeric($parts[2])) {
-            return false;
-        }
-
-        $smartstone_category = (int) $parts[1];
-        $smartstone_id = (int) $parts[2];
-
-        return [$smartstone_category, $smartstone_id];
+    /** SmartStone SKUs, whatever their case (smartstone_<type>_<id>; SMARTSTONE-TEE is an ordinary product). */
+    private static function isSmartstoneSku($sku) {
+        return self::getItemId($sku) !== false;
     }
 
     private static function isAccountWide($category) {
+        // the type list lives in SmartstoneProductAdmin::types(); ACCOUNT_WIDE_CATEGORIES is the fallback
+        if (class_exists(SmartstoneProductAdmin::class)) {
+            $types = SmartstoneProductAdmin::types();
+            if (isset($types[(int) $category])) {
+                return (bool) $types[(int) $category][2];
+            }
+        }
         return in_array((int) $category, self::ACCOUNT_WIDE_CATEGORIES, true);
     }
 
@@ -54,7 +56,7 @@ class SmartstoneVanity extends \ACore\Lib\WpClass {
      * When min == max, WC renders the input as plain text (no +/- buttons).
      */
     public static function quantity_input_args($args, $product) {
-        if ($product && strpos((string) $product->get_sku(), 'smartstone') === 0) {
+        if ($product && self::isSmartstoneSku($product->get_sku())) {
             $args['min_value']   = 1;
             $args['max_value']   = 1;
             $args['input_value'] = 1;
@@ -68,7 +70,7 @@ class SmartstoneVanity extends \ACore\Lib\WpClass {
      */
     public static function cart_item_quantity($product_quantity, $cart_item_key, $cart_item) {
         if (!empty($cart_item['acore_item_sku'])
-            && strpos((string) $cart_item['acore_item_sku'], 'smartstone') === 0) {
+            && self::isSmartstoneSku($cart_item['acore_item_sku'])) {
             return '1';
         }
         return $product_quantity;
@@ -78,23 +80,28 @@ class SmartstoneVanity extends \ACore\Lib\WpClass {
     public static function add_to_cart_validation($passed, $product_id, $quantity, $variation_id = null, $variations = null) {
         $product = $variation_id ? \wc_get_product($variation_id) : \wc_get_product($product_id);
         $sku = $product->get_sku();
-        if (strpos($sku, 'smartstone') !== 0) {
+        if (!self::isSmartstoneSku($sku)) {
             return $passed;
         }
 
-        // Any product whose SKU claims to be a smartstone item requires the buyer to
-        // be logged in, regardless of whether the rest of the SKU parses cleanly.
-        // Fail closed on the login check before falling back to other validators.
         if (!is_user_logged_in()) {
             \wc_add_notice(__('You must be logged in to buy it!', 'acore-wp-plugin'), 'error');
             return false;
         }
 
-        $parsed = self::getItemId($sku);
-        if (!$parsed) {
-            return $passed; // malformed SKU; let WooCommerce/other validators handle it
+        [$smartstone_category, $smartstone_id] = self::getItemId($sku);
+
+        // the buyer's game account must exist and not be banned
+        $ACoreSrv = ACoreServices::I();
+        $account  = $ACoreSrv->getAccountRepo()->findOneByUsername(wp_get_current_user()->user_login);
+        if (!$account) {
+            \wc_add_notice(__('Account not found. Please reconnect and try again.', 'acore-wp-plugin'), 'error');
+            return false;
         }
-        [$smartstone_category, $smartstone_id] = $parsed;
+        if ($ACoreSrv->getAccountBannedRepo()->isActiveById($account->getId())) {
+            \wc_add_notice(__('This account is banned!', 'acore-wp-plugin'), 'error');
+            return false;
+        }
 
         // Account-wide services (costumes, perks) unlock via `.smartstone unlock account`
         // and do not need a character selection. They optionally accept a recipient
@@ -129,6 +136,17 @@ class SmartstoneVanity extends \ACore\Lib\WpClass {
         $guid = intval($_REQUEST['acore_char_sel'] ?? 0);
         if ($guid === 0) {
             \wc_add_notice(__('No character selected. Please select a character and try again.', 'acore-wp-plugin'), 'error');
+            return false;
+        }
+
+        // the character must be one of the buyer's, and not banned
+        $char = $ACoreSrv->getCharactersRepo()->findOneByGuid($guid);
+        if (!$char || $char->getAccount() != $account->getId()) {
+            \wc_add_notice(__('This character is not available in your account!', 'acore-wp-plugin'), 'error');
+            return false;
+        }
+        if ($ACoreSrv->getCharactersBannedRepo()->isActiveByGuid($guid)) {
+            \wc_add_notice(__('This character is banned!', 'acore-wp-plugin'), 'error');
             return false;
         }
 
@@ -222,17 +240,11 @@ class SmartstoneVanity extends \ACore\Lib\WpClass {
         }
         [$smartstone_category, $smartstone_id] = $parsed;
 
-        // Indexes match mod-chromiecraft-smartstone's ActionType enum (src/Smartstone.h):
-        //   0 = Companion, 1 = Pet, 2 = Costume, 7 = Vehicle, 8 = Mount, 9 = Perk
-        $categoryToText = array(
-            0 => "Pet",
-            1 => "Combat Pet",
-            2 => "Costume",
-            9 => "Class Perk",
-        );
-        $label = isset($categoryToText[$smartstone_category])
-            ? $categoryToText[$smartstone_category]
-            : "Smartstone item";
+        // labels from the one type list (SmartstoneProductAdmin::types())
+        $label = class_exists(SmartstoneProductAdmin::class) ? SmartstoneProductAdmin::typeLabel($smartstone_category) : null;
+        if ($label === null) {
+            $label = "Smartstone item";
+        }
 
         if (self::isAccountWide($smartstone_category)) {
             if (isset($cart_item['acore_gift_account'])) {
@@ -272,9 +284,13 @@ class SmartstoneVanity extends \ACore\Lib\WpClass {
 
         \wc_add_order_item_meta($item_id, "acore_item_sku", $values['acore_item_sku']);
 
+        // the unlock mode as bought: payment_complete uses it even if the acore_smartstone_types filter changes meanwhile
+        $accountWide = self::isAccountWide($smartstone_category);
+        \wc_add_order_item_meta($item_id, "_acore_smartstone_account_wide", $accountWide ? 'yes' : 'no');
+
         // Character is only relevant for per-character unlocks. For account-wide
         // categories, the buyer's account is derived from the order customer in payment_complete.
-        if (!self::isAccountWide($smartstone_category) && isset($values['acore_char_sel'])) {
+        if (!$accountWide && isset($values['acore_char_sel'])) {
             \wc_add_order_item_meta($item_id, "acore_char_sel", $values['acore_char_sel']);
         }
 
@@ -282,7 +298,7 @@ class SmartstoneVanity extends \ACore\Lib\WpClass {
         // the SOAP unlock to their account. The account login is stored under an
         // underscore-prefixed key so WooCommerce keeps it out of customer-facing
         // order details and emails; only the character name is shown to the buyer.
-        if (self::isAccountWide($smartstone_category) && isset($values['acore_gift_account'])) {
+        if ($accountWide && isset($values['acore_gift_account'])) {
             \wc_add_order_item_meta($item_id, "_acore_gift_account", $values['acore_gift_account']);
             if (isset($values['acore_gift_charname'])) {
                 \wc_add_order_item_meta($item_id, "acore_gift_charname", $values['acore_gift_charname']);
@@ -338,7 +354,11 @@ class SmartstoneVanity extends \ACore\Lib\WpClass {
                 }
                 [$smartstone_category, $smartstone_id] = $parsed;
 
-                if (self::isAccountWide($smartstone_category)) {
+                // the mode recorded at checkout; orders placed before it was recorded use the current type list
+                $mode = $item->get_meta('_acore_smartstone_account_wide');
+                $accountWide = $mode === '' ? self::isAccountWide($smartstone_category) : $mode === 'yes';
+
+                if ($accountWide) {
                     // Gifted items route to the recipient's account; otherwise unlock
                     // for the buyer. Resolution + ban-check happened at add-to-cart time.
                     $target = !empty($item['_acore_gift_account'])

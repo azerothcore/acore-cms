@@ -31,7 +31,11 @@ class AcoreSoap
         return $this->lastError;
     }
 
-    public function executeCommand($command, $logCommand = false, $orderId = null)
+    /**
+     * $isSuccess (optional): function ($reply) telling whether the command's reply means it worked, for the SOAP log's
+     * success column. Without it any reply counts as a success; a SOAP error is always a failure.
+     */
+    public function executeCommand($command, $logCommand = false, $orderId = null, ?callable $isSuccess = null)
     {
         $this->lastError = null;
         if (!$this->params) {
@@ -62,12 +66,6 @@ class AcoreSoap
 
         try {
             $result = $soap->executeCommand(new \SoapParam($command, 'command'));
-            if ($logCommand) {
-                $wpdb->query(
-                    $wpdb->prepare($query, [$command, 1, $result])
-                );
-            }
-            return $result;
         } catch (\Exception $e) {
             $this->lastError = $e;
             if ($logCommand) {
@@ -77,5 +75,18 @@ class AcoreSoap
             }
             return $e->getMessage();
         }
+
+        if ($logCommand) {
+            // the command already ran: a throwing classifier only marks the log row as failed, the reply is kept
+            try {
+                $success = $isSuccess === null || $isSuccess($result);
+            } catch (\Throwable $e) {
+                $success = false;
+            }
+            $wpdb->query(
+                $wpdb->prepare($query, [$command, $success ? 1 : 0, $result])
+            );
+        }
+        return $result;
     }
 }
