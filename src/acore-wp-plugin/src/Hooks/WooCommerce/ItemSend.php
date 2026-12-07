@@ -74,11 +74,11 @@ class ItemSend extends \ACore\Lib\WpClass {
             return;
         }
 
-        FieldElements::get3dViewer($sku->itemId);
+        FieldElements::get3dViewer(intval($sku->itemId));
 
         $current_user = wp_get_current_user();
 
-        if ($current_user) {
+        if ($current_user->exists()) {
             FieldElements::charList($current_user->user_login);
             ?>
             <br>
@@ -94,6 +94,8 @@ class ItemSend extends \ACore\Lib\WpClass {
             <br>
             <br>
             <?php
+        } else {
+            FieldElements::loginPrompt();
         }
     }
 
@@ -214,13 +216,13 @@ class ItemSend extends \ACore\Lib\WpClass {
 
                         $res = NULL;
                         if ($sku->isStackable) {
-                            $res = $soap->sendItem($charName, $obj, $msg, $sku->itemId, $qty);
+                            $res = $soap->sendItem($charName, $obj, $msg, $sku->itemId, $qty, $order_id);
                             // todo: use a conf to switch with senditemAndBind()
-                            // $res = $soap->sendItemAndBind($item["acore_char_guid"], $msg, $sku->itemId, $qty);
+                            // $res = $soap->sendItemAndBind($item["acore_char_guid"], $msg, $sku->itemId, $qty, $order_id);
                         } else {
                             for ($i = 0; $i < $qty; $i++) {
-                                $res = $soap->sendItem($charName, $obj, $msg, $sku->itemId, 1);
-                                // $res = $soap->sendItemAndBind($item["acore_char_guid"], $msg, $sku->itemId, 1);
+                                $res = $soap->sendItem($charName, $obj, $msg, $sku->itemId, 1, $order_id);
+                                // $res = $soap->sendItemAndBind($item["acore_char_guid"], $msg, $sku->itemId, 1, $order_id);
                             }
                         }
 

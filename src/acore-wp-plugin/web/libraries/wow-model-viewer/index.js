@@ -16,9 +16,10 @@ import "./setup.js";
  * @param containerSelector {string}: jQuery selector on the container
  * @param model {{}|{id: number, type: number}}: A json representation of a character
  * @param env {('classic'|'live')}: select game enve
+ * @param extraOptions {{}}: more ZamModelViewer options, e.g. `{mount: {type: 8, id: creatureDisplayId}}`
  * @returns {Promise<WowModelViewer>}
  */
-async function generateModels(aspect, containerSelector, model, env = `live`) {
+async function generateModels(aspect, containerSelector, model, env = `live`, extraOptions = {}) {
   let modelOptions;
   let fullOptions;
   if (model.id && model.type) {
@@ -53,6 +54,7 @@ async function generateModels(aspect, containerSelector, model, env = `live`) {
     container: jQuery(containerSelector),
     aspect: aspect,
     ...modelOptions,
+    ...extraOptions,
   };
   // console.log(`Creating viewer with options`, models);
 

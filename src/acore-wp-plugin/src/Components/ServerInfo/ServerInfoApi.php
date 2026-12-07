@@ -418,7 +418,7 @@ add_action( 'rest_api_init', function () {
            foreach ($slice as $r) {
                $history[] = [
                    'ip'      => $r['ip_address'] ?? '',
-                   'country' => $r['country'] ?? 'Unknown',
+                   'country' => ($r['country'] ?? '') !== '' ? $r['country'] : 'Unknown',
                    'date'    => isset($r['login_at']) ? \ACore\Hooks\User\acore_format_connection_date($r['login_at']) : '',
                    'where'   => (($r['source'] ?? 'website') === 'ingame') ? 'In-game' : 'Website',
                ];
