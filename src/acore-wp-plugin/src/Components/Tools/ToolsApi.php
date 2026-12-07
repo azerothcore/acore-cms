@@ -23,7 +23,7 @@ class ToolsApi {
         }
     }
 
-    public static function ItemRestore($data) {
+    public static function ItemRestore($data, $orderId = null) {
         $cname = isset($data['cname']) && is_string($data['cname']) ? trim($data['cname']) : '';
         $item  = filter_var($data['item'] ?? null, FILTER_VALIDATE_INT, ['options' => ['min_range' => 1]]);
         if ($item === false) {
@@ -36,7 +36,11 @@ class ToolsApi {
         if ($ownedCharacterName === null) {
             return new \WP_Error('forbidden', 'Restorable item not found for that character.', ['status' => 403]);
         }
-        return ACoreServices::I()->getServerSoap()->executeCommand("item restore $item $ownedCharacterName");
+        return ACoreServices::I()->getServerSoap()->executeCommand(
+            "item restore $item $ownedCharacterName",
+            true,
+            $orderId
+        );
     }
 
     /**

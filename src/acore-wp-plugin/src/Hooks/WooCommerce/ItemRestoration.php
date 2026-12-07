@@ -30,7 +30,7 @@ class ItemRestoration extends \ACore\Lib\WpClass {
         }
 
         $current_user = wp_get_current_user();
-  
+
         if ($current_user) {
             FieldElements::charList($current_user->user_login, false);
             wp_enqueue_script('power-js', 'https://wowgaming.altervista.org/aowow/static/widgets/power.js', array());
@@ -172,7 +172,7 @@ class ItemRestoration extends \ACore\Lib\WpClass {
         try {
             $order = new \WC_Order($order_id);
             $items = $order->get_items();
-            
+
             foreach ($items as $item) {
                 if (isset($item["acore_item_sku"])) {
                     if ($item["acore_item_sku"] == self::ITEM_RESTORATION_SKU) {
@@ -200,7 +200,7 @@ class ItemRestoration extends \ACore\Lib\WpClass {
                                 ? ToolsApi::RecoveryRedeem(intval($itemId), $owned['name'])
                                 : ['ok' => false, 'message' => 'restoring sold or disenchanted items is disabled'];
                         } else {
-                            $reply = ToolsApi::ItemRestore(array('item' => $itemId, 'cname' => $owned['name']));
+                            $reply = ToolsApi::ItemRestore(array('item' => $itemId, 'cname' => $owned['name']), $order_id);
                             $message = is_wp_error($reply) ? $reply->get_error_message() : trim((string) $reply);
                             // The core confirms with LANG_MAIL_SENT; AcoreSoap returns command errors as text
                             $result = ['ok' => strpos($message, 'Mail sent to') === 0, 'message' => $message];
@@ -354,7 +354,7 @@ class ItemRestoration extends \ACore\Lib\WpClass {
                   itemList.style.display = 'none';
                   return;
               }
-              
+
               document.querySelector("#itemList").innerHTML = "";
               itemList.style.display = 'block';
 
