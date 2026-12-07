@@ -144,6 +144,7 @@ function labelledSelect(parent, text, options) {
   label.textContent = text;
   const sel = document.createElement("select");
   sel.id = id;
+  sel.setAttribute("aria-labelledby", label.id);
   for (const [value, name] of options) {
     const option = document.createElement("option");
     option.value = String(value);
