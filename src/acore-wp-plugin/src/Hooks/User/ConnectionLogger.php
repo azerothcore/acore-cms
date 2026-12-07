@@ -233,8 +233,9 @@ function acore_geoip_internetdata_note_limit($response): void {
 }
 
 // One InternetData lookup. Returns the ISO country code, 'Local' for an address it calls a bogon
-// (6to4 or a documentation range, which the public-IP check lets through), '' when it answered
-// with no country, or null when the request failed (error, rate limit or any other status).
+// that the public-IP check lets through (a documentation range, or 6to4 or Teredo wrapping a
+// private or reserved IPv4), '' when it answered with no country, or null when the request
+// failed (error, rate limit or any other status).
 function acore_geoip_internetdata_country($ip): ?string {
     $headers = ['Accept' => 'application/json'];
     // The key is optional: without one the API still answers the country.
@@ -403,13 +404,13 @@ function acore_geoip_backfill_internetdata($table, array $ips): void {
             // Failed or rate limited: leave the rest for the next run.
             return;
         }
-        if ($country !== '') {
-            $wpdb->query($wpdb->prepare(
-                "UPDATE {$table} SET country = %s WHERE ip_address = %s AND country = 'Unknown'",
-                $country,
-                $ip
-            ));
-        }
+        // An answer with no country is stored as '', which the views show as Unknown, so the
+        // address leaves the backfill queue rather than being looked up again every run.
+        $wpdb->query($wpdb->prepare(
+            "UPDATE {$table} SET country = %s WHERE ip_address = %s AND country = 'Unknown'",
+            $country,
+            $ip
+        ));
     }
 }
 
