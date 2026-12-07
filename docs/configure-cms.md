@@ -87,9 +87,11 @@ In any product it is possible to enable/disable the 3D viewer via settings on In
 
 ![3d viewer](images/3d-viewer-option.png)
 
-It currently suports:
-- mounts/pets/companion under itemsend SKU
-- transmog items under transmog-item SKU
+It currently supports:
+- items, mounts, pets and companions under the `itemsend` SKU
+- transmog items under the `transmog-item` SKU
+- transmog itemsets under the `transmog-itemset` SKU
+- smartstone products with a forced NPC display id
 
 Examples:
 
@@ -97,7 +99,7 @@ Examples:
 
 <img src="images/3d-viewer-example-pet.png" alt="3d viewer pet" width="500"/>
 
-<img src="images/3d-viewer-example-transmog.png" alt="3d viewer pet" width="500"/>
+<img src="images/3d-viewer-example-transmog.png" alt="3d viewer transmog" width="500"/>
 
 ## Troubleshooting
 

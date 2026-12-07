@@ -1,0 +1,59 @@
+.acore-3d-viewer__canvas {
+  width: 100%;
+  aspect-ratio: 1 / 1;
+  background-color: #000;
+  overflow: hidden;
+}
+
+.acore-3d-viewer__controls {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5em 1em;
+  margin-top: 0.5em;
+}
+
+.acore-3d-viewer__toggles {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.25em 1.25em;
+  margin-top: 0.5em;
+}
+
+.acore-3d-viewer__toggles label {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4em;
+  margin: 0;
+  cursor: pointer;
+}
+
+.acore-3d-viewer__toggles input {
+  margin: 0;
+  accent-color: currentColor;
+}
+
+.acore-3d-viewer__toggles[hidden],
+.acore-3d-viewer__toggles label[hidden],
+.acore-3d-viewer__controls[hidden],
+.acore-3d-viewer__status[hidden] {
+  display: none;
+}
+
+.acore-3d-viewer__status {
+  margin: 0.5em 0 0;
+  font-size: 0.9em;
+  opacity: 0.8;
+}
+
+.acore-3d-viewer__field {
+  display: flex;
+  align-items: center;
+  gap: 0.4em;
+}
+
+/* Beats WooCommerce's full-width ".woocommerce div.product div.images img" in the gallery. */
+.acore-3d-viewer .acore-3d-viewer__controls .acore-icon-select img.acore-icon-select__icon {
+  width: 32px;
+  max-width: none;
+  height: 32px;
+}
