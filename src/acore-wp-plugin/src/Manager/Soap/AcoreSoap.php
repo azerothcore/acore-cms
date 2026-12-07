@@ -8,6 +8,8 @@ class AcoreSoap
 
     private $params = null;
 
+    private $lastError = null;
+
     public function configure($params)
     {
         $this->params = $params;
@@ -18,8 +20,20 @@ class AcoreSoap
         return $this->params != null;
     }
 
+    /**
+     * The exception the last executeCommand() call caught and returned as its message, or null if the server
+     * replied normally. Lets callers tell a server reply from a transport or SOAP fault.
+     *
+     * @return \Exception|null
+     */
+    public function getLastError()
+    {
+        return $this->lastError;
+    }
+
     public function executeCommand($command, $logCommand = false, $orderId = null)
     {
+        $this->lastError = null;
         if (!$this->params) {
             throw new \Exception("Soap service is not configured, please use configure() function before!");
         }
@@ -55,6 +69,7 @@ class AcoreSoap
             }
             return $result;
         } catch (\Exception $e) {
+            $this->lastError = $e;
             if ($logCommand) {
                 $wpdb->query(
                     $wpdb->prepare($query, [$command, 0, $e->getMessage()])
