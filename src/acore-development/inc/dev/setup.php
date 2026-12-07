@@ -2,7 +2,8 @@
 /**
  * The test shop, set up whatever the environment.
  *
- * Runs once (automatically, on the first page load) and creates what's missing:
+ * Runs once per ACORE_THEME_DEV_SETUP_VERSION (on an administrator's page load, or wp acore-dev setup, which Docker runs
+ * at start) and creates what's missing:
  *  - the required plugins (WooCommerce, myCred, WP 2FA) installed and activated, WooCommerce pre-set (plugins.php)
  *  - prices and payments in AzerothCore Points (myCred) instead of money
  *  - product categories for the ACore services (SmartStone with its sub-categories)
