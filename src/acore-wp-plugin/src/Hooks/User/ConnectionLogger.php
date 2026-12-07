@@ -233,9 +233,10 @@ function acore_geoip_internetdata_note_limit($response): void {
 }
 
 // One InternetData lookup. Returns the ISO country code, 'Local' for an address it calls a bogon
-// that the public-IP check lets through (a documentation range, or 6to4 or Teredo wrapping a
-// private or reserved IPv4), '' when it answered with no country, or null when the request
-// failed (error, rate limit or any other status).
+// that the public-IP check lets through (a documentation range, a 6to4 address whose embedded
+// IPv4 is private or reserved, or a Teredo address whose server IPv4 is), '' when it answered
+// with no country, or null when the request failed (error, rate limit, any other status, or an
+// answer without a location).
 function acore_geoip_internetdata_country($ip): ?string {
     $headers = ['Accept' => 'application/json'];
     // The key is optional: without one the API still answers the country.
@@ -257,6 +258,9 @@ function acore_geoip_internetdata_country($ip): ?string {
     }
 
     $data = json_decode(wp_remote_retrieve_body($response), true);
+    if (!is_array($data['location'] ?? null)) {
+        return null;
+    }
     if (($data['is_bogon'] ?? false) === true) {
         return 'Local';
     }
@@ -285,7 +289,8 @@ function acore_lookup_country($ip) {
     }
 
     if (acore_geoip_provider() === 'internetdata') {
-        return acore_geoip_internetdata_country($ip) ?: 'Unknown';
+        // '' (answered, no country) is stored as is; only a failed request is left for the backfill.
+        return acore_geoip_internetdata_country($ip) ?? 'Unknown';
     }
 
     $response = wp_remote_get("http://ip-api.com/json/{$ip}?fields=status,countryCode", [
