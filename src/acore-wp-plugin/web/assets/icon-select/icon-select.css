@@ -1,0 +1,107 @@
+/* Styles for icon-select.js. */
+.acore-icon-select {
+  position: relative;
+  display: inline-block;
+  vertical-align: middle;
+  min-width: 9em;
+}
+
+.acore-icon-select__button,
+.acore-icon-select__option {
+  display: flex;
+  align-items: center;
+  gap: 0.5em;
+  padding: 0.25em 0.5em;
+  cursor: pointer;
+  white-space: nowrap;
+}
+
+.acore-icon-select__button,
+.acore-icon-select__list {
+  border: 1px solid color-mix(in srgb, currentColor 50%, transparent);
+  border-radius: 3px;
+  color: inherit;
+}
+
+.acore-icon-select__button,
+.acore-icon-select__option {
+  background-color: transparent;
+}
+
+.acore-icon-select__button {
+  padding-right: 1.75em;
+}
+
+.acore-icon-select__button::after {
+  content: "";
+  position: absolute;
+  right: 0.6em;
+  top: 50%;
+  margin-top: -0.2em;
+  border: 0.3em solid transparent;
+  border-top-color: currentColor;
+}
+
+.acore-icon-select__button:hover {
+  border-color: currentColor;
+}
+
+.acore-icon-select__button:focus-visible {
+  outline: 2px solid currentColor;
+  outline-offset: 1px;
+}
+
+.acore-icon-select__list {
+  position: absolute;
+  z-index: 20;
+  top: 100%;
+  left: 0;
+  min-width: 100%;
+  max-height: 20em;
+  overflow-y: auto;
+  margin: 2px 0 0;
+  padding: 0.25em 0;
+  list-style: none;
+  /*
+   * The open list covers page content, so it can't be fully transparent: it gets the page's own
+   * background (set by icon-select.js), slightly see-through and blurred.
+   */
+  background-color: color-mix(in srgb, var(--acore-icon-select-backdrop, Canvas) 85%, transparent);
+  -webkit-backdrop-filter: blur(6px);
+  backdrop-filter: blur(6px);
+}
+
+.acore-icon-select__list[hidden] {
+  display: none;
+}
+
+.acore-icon-select__option.is-active {
+  background-color: color-mix(in srgb, currentColor 15%, transparent);
+  outline: 1px solid color-mix(in srgb, currentColor 60%, transparent);
+  outline-offset: -1px;
+}
+
+.acore-icon-select__option[aria-selected="true"] {
+  font-weight: bold;
+}
+
+.acore-icon-select__icons {
+  display: flex;
+  flex: none;
+  gap: 0.25em;
+}
+
+.acore-icon-select__icons[hidden] {
+  display: none;
+}
+
+/* Beats theme and WooCommerce image rules like ".woocommerce img { height: auto }". */
+.acore-icon-select img.acore-icon-select__icon {
+  display: block;
+  flex: none;
+  width: 32px;
+  max-width: none;
+  height: 32px;
+  object-fit: cover;
+  border-radius: 3px;
+}
