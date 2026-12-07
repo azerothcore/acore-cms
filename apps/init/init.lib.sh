@@ -38,11 +38,14 @@ handle_plugin_activation_once() {
 }
 
 # Activates a theme on a fresh install only ($2 = 1), so an existing site is never switched away from its own theme.
+# $3 = 1: this start installed WordPress; otherwise a fresh install is being retried (its first start didn't complete).
+# Returns 1 when the activation fails: nothing is recorded, so the next start tries again.
 # The flag is a WordPress option rather than a file: /usr/src/wordpress isn't a volume and is reset when the container
 # is recreated, while the database keeps the option.
 handle_theme_activation_once() {
     local theme_slug="$1"
     local is_first_install="${2:-0}"
+    local installed_now="${3:-1}"
     local activation_option="acore_init_theme_${theme_slug//-/_}_handled"
 
     if wp option get "$activation_option" --allow-root >/dev/null 2>&1; then
@@ -56,6 +59,18 @@ handle_theme_activation_once() {
         return
     fi
 
+    # a retried fresh install whose admin has picked another theme meanwhile keeps it (a bundled twenty* theme is
+    # WordPress's own default, not a choice)
+    local active_theme=""
+    if [ "$installed_now" != "1" ]; then
+        active_theme="$(wp theme list --status=active --field=name --allow-root 2>/dev/null)"
+    fi
+    if [ -n "$active_theme" ] && [ "$active_theme" != "$theme_slug" ] && [[ "$active_theme" != twenty* ]]; then
+        echo "Theme $active_theme is already active: theme $1 is not activated automatically."
+        wp option add "$activation_option" "existing-site" --autoload=no --allow-root >/dev/null
+        return
+    fi
+
     if is_theme_installed "$theme_slug"; then
         # On multisite a theme must be enabled for the network before a site can use it
         if wp core is-installed --network --allow-root >/dev/null 2>&1; then
@@ -63,7 +78,10 @@ handle_theme_activation_once() {
         fi
 
         echo "Activating theme: $1..."
-        wp theme activate "$theme_slug" --allow-root
+        if ! wp theme activate "$theme_slug" --allow-root; then
+            echo "Could not activate theme $1; it is retried on the next start."
+            return 1
+        fi
         wp option add "$activation_option" "activated" --autoload=no --allow-root >/dev/null
     else
         echo "Theme $1 is not installed; skipping."

@@ -45,7 +45,7 @@ class CharTransfer extends \ACore\Lib\WpClass {
 
         if (isset($_REQUEST['acore_char_sel']) && isset($_REQUEST['acore_dest_account'])) {
             $cart_item_data['acore_char_sel'] = $_REQUEST['acore_char_sel'];
-            $cart_item_data['acore_dest_account'] = $_REQUEST['acore_dest_account'];
+            $cart_item_data['acore_dest_account'] = trim((string) $_REQUEST['acore_dest_account']);   // as validated (CartValidation)
             $cart_item_data['acore_item_sku'] = $product->get_sku();
             /* below statement make sure every add to cart action as unique line item */
             $cart_item_data['unique_key'] = md5(microtime() . rand());

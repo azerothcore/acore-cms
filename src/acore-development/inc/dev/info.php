@@ -39,9 +39,9 @@ function acore_theme_dev_info_site()
     $isDev  = acore_theme_is_dev();
     $rows[] = acore_theme_dev_row(__('Environment', 'acore-development'), 'info', wp_get_environment_type()
         . ($isDev ? '' : ' - ' . __('set DOCKER_ENVIRONMENT=development in .env to let every user use the test payment', 'acore-development')));
-    // the plugins are installed / activated by the setup: on an administrator's page load until it has completed, and
-    // by wp acore-dev setup at any time
-    $setupDone = (int) get_option('acore_theme_dev_setup', 0) >= ACORE_THEME_DEV_SETUP_VERSION;
+    // the plugins are installed / activated by the setup: on an administrator's page load until it has completed (then
+    // only a plugin it couldn't download), and by wp acore-dev setup at any time
+    $setupDone = acore_theme_dev_setup_done();
     $when      = $setupDone ? __('wp acore-dev setup', 'acore-development') : __('an administrator\'s next visit or wp acore-dev setup', 'acore-development');
     foreach (acore_theme_required_plugins() as $slug => $plugin) {
         list($name, $file) = $plugin;
@@ -50,7 +50,7 @@ function acore_theme_dev_info_site()
         $error = current_user_can('manage_options') ? acore_theme_plugin_error($slug) : '';
         $text  = $state === 'active' ? __('active', 'acore-development')
             : ($state === 'installed' ? sprintf(__('installed, not active yet: %s activates it', 'acore-development'), $when)
-            : ($error !== '' ? sprintf($setupDone ? __('could not be installed: %s (run wp acore-dev setup to try again)', 'acore-development')
+            : ($error !== '' ? sprintf($setupDone && !get_option('acore_theme_dev_plugins_pending') ? __('could not be installed: %s (run wp acore-dev setup to try again)', 'acore-development')
                 : __('could not be installed: %s (retried on an administrator\'s visit, at most every 10 minutes, or with wp acore-dev setup)', 'acore-development'), $error)
             : sprintf(__('not installed yet: %s installs it', 'acore-development'), $when)));
         $rows[] = acore_theme_dev_row($name, $state === 'active' ? 'ok' : ($state === 'installed' ? 'warn' : 'bad'), $text);

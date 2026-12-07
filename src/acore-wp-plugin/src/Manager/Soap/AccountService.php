@@ -85,7 +85,7 @@ class AccountService {
     /** CCACCOUNTTICKETS replies nothing when the tickets were added: any reply text is logged as a failure. */
     public function addCCTickets($accoutName, $quantity, $orderId = null) {
         return $this->executeCommand("CCACCOUNTTICKETS $accoutName $quantity", true, $orderId, function ($reply) {
-            return trim((string) $reply) === '';
+            return $reply !== false && trim((string) $reply) === '';
         });
     }
 

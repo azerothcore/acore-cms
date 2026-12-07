@@ -77,7 +77,7 @@ Besides items you can also sell:
 - Carbon Copy tickets (using as SKU `carboncopy-tickets`), this works only if you have the [CarbonCopy lua script](https://github.com/55Honey/Acore_CarbonCopy/).
 - Transmog item and itemset (using as SKU `transmog-item_ITEMID` and `transmog-itemset_ITEMSETID`), this works only if you have the [Transmog module](https://github.com/azerothcore/mod-transmog)
 - Name Unlock (using as SKU `name-unlock`), this frees up the name of an inactive character and renames the buyer's character to it (the rename is included). How long the name's account must have been inactive depends on the character's level: *AzerothCore -> Tools -> Name Unlock Settings -> Inactivity Thresholds per Level* in the admin panel (a threshold `level, days` applies to characters below that level; by default 30 days below level 5, 90 below 30, 180 below 60, 360 otherwise). Names of accounts with a subscription (Paid Memberships Pro) can't be unlocked.
-- SmartStone (using as SKU `smartstone_TYPE_ID`), it requires the [SmartStone module](https://github.com/chromiecraft/mod-chromiecraft-smartstone/). On the product's *Inventory* tab tick **SmartStone product**, pick the type and enter the id: the SKU is built for you (and greyed out) and the product gets the type's sub-category. Types: `0` Companion, `1` Combat pet, `2` Costume (account-wide), `6` Aura, `7` Vehicle, `9` Class perk (account-wide); mounts can't be granted by command. New types can be added with the `acore_smartstone_types` filter.
+- SmartStone (using as SKU `smartstone_TYPE_ID`), it requires the [SmartStone module](https://github.com/chromiecraft/mod-chromiecraft-smartstone/). On the product's *Inventory* tab tick **SmartStone product**, pick the type and enter the id: the SKU is built for you (and greyed out) and the product gets the type's sub-category if that category exists (the ACore Development theme creates them; otherwise create it yourself, slugs `acore-smartstone-companion`, `-pet`, `-costume`, `-aura`, `-vehicle`, `-perk`). Types: `0` Companion, `1` Combat pet, `2` Costume (account-wide), `6` Aura, `7` Vehicle, `9` Class perk (account-wide); mounts can't be granted by command. New types can be added with the `acore_smartstone_types` filter.
 
 **Note:** if you want to sell a cumulative item you can use the `SKU itemsend_ITEM-ID_stack`.
 
@@ -85,9 +85,10 @@ Besides items you can also sell:
 
 #### What the buyer sees
 
-- **Character list:** the services that need a character show the account's characters with their race and class icons, name and level. Characters that can't use the service are greyed out, banned characters aren't listed. Without a usable character the product says why and "Add to cart" is disabled.
-- **What's included:** Faction Change, Race Change, Customization and Name Unlock say what they include on the product page, in a pop-up when "Add to cart" is pressed ("I understand, add to cart" / "Cancel") and in the cart. The texts can be changed with the `acore_char_change_includes` filter.
+- **Character list:** the services that need a character show the account's characters with their race and class icons, name and level. Characters that can't use the service are greyed out, banned characters aren't listed. Without a usable character the product says why and "Add to cart" is disabled, unless the service is bought as a gift (below).
+- **What's included:** Faction Change, Race Change, Customization and Name Unlock say what they include on the product page, in a pop-up when "Add to cart" is pressed ("I understand, add to cart" / "Cancel") and in the cart. The Faction Change, Race Change and Customization texts can be changed with the `acore_char_change_includes` filter (the Name Unlock text can't).
 - **Cart checks:** a service can only be added to the cart with one of the buyer's own, not banned, characters (and, for a restore, one of the account's deleted characters), and with the fields it needs (a guild for Guild Rename, a name for Name Unlock, a destination account for a transfer).
+- **Gifts:** when SmartStone is enabled, Character Rename, Faction Change, Race Change and Customization can be bought as a gift for another player's character: with a recipient entered, the buyer doesn't need a character of their own and the cart checks the recipient instead.
 
 #### Admin dark mode
 

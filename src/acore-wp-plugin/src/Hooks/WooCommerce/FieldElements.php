@@ -423,13 +423,16 @@ class FieldElements {
                 }
                 if (window.jQuery) {
                     jQuery(form)
+                        // a variation change closes the pop-up: Confirm must only add the variation it described
                         .on("found_variation", function (event, variation) {
+                            close();
                             sku = variation.sku || "";
                             form.querySelectorAll(".acore-service-includes").forEach(function (note) {
                                 note.hidden = note.dataset.sku !== sku;
                             });
                         })
                         .on("reset_data", function () {
+                            close();
                             sku = "";
                             form.querySelectorAll(".acore-service-includes").forEach(function (note) {
                                 note.hidden = true;

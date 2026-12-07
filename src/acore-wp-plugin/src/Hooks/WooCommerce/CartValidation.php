@@ -25,16 +25,20 @@ class CartValidation extends \ACore\Lib\WpClass {
     );
 
     /**
-     * The $skuList entry for a SKU: the SKU itself, or its prefix for SKUs with an id (itemsend_<id>,
-     * transmog-item_<id>, transmog-itemset_<id>). Null when the SKU isn't a service.
+     * The $skuList entry for a SKU: the SKU itself, or its prefix for SKUs with a numeric id (itemsend_<id>,
+     * transmog-item_<id>, transmog-itemset_<id>), as the services parse them. Any other SKU containing "itemsend"
+     * keeps the itemsend checks. Null when the SKU isn't a service (char-change-name_poster is an ordinary product).
      */
     private static function listKey($sku): ?string {
         $sku = strtolower((string) $sku);   // SKUs are case-insensitive (SkuLowercase.php)
         if (isset(self::$skuList[$sku])) {
             return $sku;
         }
-        $prefix = explode('_', $sku)[0];
-        return ($prefix !== $sku && isset(self::$skuList[$prefix])) ? $prefix : null;
+        $parts = explode('_', $sku);
+        if (count($parts) > 1 && isset(self::$skuList[$parts[0]]) && is_numeric($parts[1])) {
+            return $parts[0];
+        }
+        return strpos($sku, 'itemsend') !== false ? 'itemsend' : null;
     }
 
     public static function init() {

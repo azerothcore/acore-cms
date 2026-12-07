@@ -128,6 +128,9 @@ class NameUnlock extends \ACore\Lib\WpClass
         $thresholds = Opts::I()->acore_name_unlock_thresholds;
         $valid = [];
         foreach (is_array($thresholds) ? $thresholds : [] as $threshold) {
+            if (trim((string) ($threshold[1] ?? '')) === '') {
+                continue;   // no day count: the name check skips the row too
+            }
             $level = isset($threshold[0]) ? (int) $threshold[0] : 0;
             $days  = isset($threshold[1]) ? (int) $threshold[1] : 0;
             if ($level > 0 && $days >= 0) {   // 0 days is valid: no minimum for those levels

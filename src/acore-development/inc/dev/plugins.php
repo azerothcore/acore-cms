@@ -3,8 +3,9 @@
  * The plugins the CMS needs (the ones the ACore plugin lists as required): installed from wordpress.org when
  * missing and activated - for the whole network on multisite.
  *
- * Happens when switching to this theme, on an administrator's page load until the test shop setup has completed
- * (setup.php), and with wp acore-dev setup, which Docker runs at start. No user input is involved: the list below, from
+ * Happens when switching to this theme, on an administrator's page load until the test shop setup has completed and
+ * then while a plugin it couldn't download is still missing (setup.php), and with wp acore-dev setup, which Docker
+ * runs at start. No user input is involved: the list below, from
  * wordpress.org only. A failed download is retried at most every 10 minutes; administrators see the reason on the
  * ACore Development page.
  */
@@ -152,14 +153,16 @@ function acore_theme_plugin_error($slug, $message = false)
 /**
  * Installs (only when $allowInstall: an administrator or WP-CLI) and activates the required plugins. Returns true when
  * all of them are active now (a plugin activated during this request is only loaded from the next one).
+ * $onlyMissing: only the plugins that aren't installed (a plugin an administrator deactivated stays so); then returns
+ * true when none was missing.
  */
-function acore_theme_ensure_plugins(&$log, $allowInstall)
+function acore_theme_ensure_plugins(&$log, $allowInstall, $onlyMissing = false)
 {
     $allActive = true;
     foreach (acore_theme_required_plugins() as $slug => $plugin) {
         list($name, $file) = $plugin;
         $state = acore_theme_plugin_state($file);
-        if ($state === 'active') {
+        if ($state === 'active' || ($onlyMissing && $state !== 'missing')) {
             continue;
         }
         $allActive = false;

@@ -179,7 +179,7 @@ class CharChange extends \ACore\Lib\WpClass {
                 if (empty($options)) {
                     continue;
                 }
-                $key = in_array(array_key_first($options), self::factionRaces('alliance'), true) ? 'alliance' : 'horde';
+                $key = in_array(array_keys($options)[0], self::factionRaces('alliance'), true) ? 'alliance' : 'horde';
                 $groups[$key][] = [$char, $options];
                 $reason = self::serviceBlockReason($serviceSku, $char->getRace(), $char->getClass());
                 if ($reason !== null) {

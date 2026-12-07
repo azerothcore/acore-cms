@@ -85,6 +85,9 @@ class SkuLowercase {
              INNER JOIN {$wpdb->posts} p ON p.ID = pm.post_id AND p.post_type IN ('product', 'product_variation')
              WHERE pm.meta_key = '_sku' AND pm.meta_value <> '' AND CAST(pm.meta_value AS BINARY) <> CAST(LOWER(pm.meta_value) AS BINARY)"
         );
+        if ($wpdb->last_error !== '') {
+            return;   // the scan failed: tried again on the next admin page load
+        }
         $failed = [];
         foreach ((array) $rows as $row) {
             if (!self::isServiceSku($row->meta_value)) {
@@ -94,8 +97,13 @@ class SkuLowercase {
             if (!$product) {
                 continue;
             }
+            // the SKU as loaded now, not as scanned: another save may have changed it since
+            $current = (string) $product->get_sku('edit');
+            if ($current === '' || $current === strtolower($current) || !self::isServiceSku($current)) {
+                continue;
+            }
             try {
-                $product->set_sku(strtolower($row->meta_value));
+                $product->set_sku(strtolower($current));
                 $product->save();
             } catch (\Throwable $e) {
                 $failed[] = $row->meta_value . ' (#' . $row->post_id . ')';

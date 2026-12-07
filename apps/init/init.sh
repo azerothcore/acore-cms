@@ -136,11 +136,12 @@ for plugin in "${plugins_activate_only[@]}"; do
 done
 
 # Handle themes activation only once
+THEME_ACTIVATION_FAILED=0
 for theme in "${themes_activate_only[@]}"; do
     IFS='|' read -r theme_name theme_slug <<< "$theme"
 
     echo "Activating theme $theme_name ($theme_slug) on a fresh install only..."
-    handle_theme_activation_once "$theme_slug" "$IS_FRESH_INSTALL"
+    handle_theme_activation_once "$theme_slug" "$IS_FRESH_INSTALL" "$IS_FIRST_INSTALL" || THEME_ACTIVATION_FAILED=1
 done
 
 # ACore Development theme: install the shop plugins and set up the test shop now (on page loads the theme only does
@@ -162,7 +163,10 @@ setfacl -R -d -m u:$DOCKER_USER_ID:rwx /var/www/html/ || echo "Warning: setfacl 
 # Start a proxy from 127.0.0.1:6379 to the Redis container
 socat TCP-LISTEN:6379,fork TCP:redis:6379 &
 
-wp option delete acore_init_fresh_install --allow-root >/dev/null 2>&1 || true
+# kept while a fresh install's theme activation failed, so the next start still treats it as fresh and retries
+if [ "$THEME_ACTIVATION_FAILED" = "0" ]; then
+    wp option delete acore_init_fresh_install --allow-root >/dev/null 2>&1 || true
+fi
 
 echo "Starting on_init_complete hooks..."
 acore_event_runHooks "on_init_complete" "$IS_FIRST_INSTALL"

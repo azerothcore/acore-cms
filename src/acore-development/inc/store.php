@@ -41,6 +41,13 @@ function acore_theme_store_price_html($product)
         $html = $product->get_price_html();
         return $html !== '' ? $html : esc_html__('Free', 'acore-development');
     }
+    if ($product->is_type('variable')) {
+        $min = (float) $product->get_variation_price('min');
+        $max = (float) $product->get_variation_price('max');
+        if ($min != $max) {
+            return esc_html(number_format_i18n($min) . ' - ' . number_format_i18n($max) . ' ' . $label);
+        }
+    }
     $price = $product->get_price();
     if ($price === '' || $price === null || (float) $price == 0) {
         return esc_html__('Free', 'acore-development');
@@ -91,10 +98,8 @@ function acore_theme_store_shortcode($atts)
     if (is_wp_error($categories)) {
         $categories = [];
     }
+    // "Uncategorized" stays: its tile is the only way to reach those products (it's dropped below when it has none)
     $categories = array_values(array_filter($categories, function ($term) use ($onlyCategories) {
-        if ($term->slug === 'uncategorized') {
-            return false;
-        }
         return empty($onlyCategories) || in_array($term->slug, $onlyCategories, true);
     }));
 

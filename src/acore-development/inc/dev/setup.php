@@ -104,26 +104,41 @@ function acore_theme_dev_category_id($slug, $categories, &$log)
     return (int) $result['term_id'];
 }
 
-/** Puts a classic WooCommerce shortcode on a page that uses the cart / checkout block (or always with $force). */
-function acore_theme_dev_classic_page($pageId, $shortcode, $force, &$log)
+/**
+ * Puts a classic WooCommerce shortcode in place of the cart / checkout block ($block: "cart" or "checkout") on a page,
+ * keeping the rest of its content; an empty page gets the shortcode. $force replaces the whole page.
+ * Returns false when the page is missing.
+ */
+function acore_theme_dev_classic_page($pageId, $shortcode, $block, $force, &$log)
 {
     $page = $pageId > 0 ? get_post($pageId) : null;
     if (!$page) {
         $log[] = "No $shortcode page found (WooCommerce > Settings > Advanced > Page setup).";
-        return;
+        return false;
     }
-    if (!$force && strpos($page->post_content, '<!-- wp:woocommerce/') === false && trim($page->post_content) !== '') {
-        return;   // already classic or customised: leave it
+    $classic = "<!-- wp:shortcode -->\n[$shortcode]\n<!-- /wp:shortcode -->";
+    if ($force || trim($page->post_content) === '') {
+        $content = $classic;
+    } else {
+        // the block, self-closing or with its inner blocks (woocommerce/cart-items-block etc. don't match the name)
+        $pattern = '#<!-- wp:woocommerce/' . $block . '(?:\s[^>]*)?/-->|<!-- wp:woocommerce/' . $block . '(?:\s[^>]*)?-->.*?<!-- /wp:woocommerce/' . $block . ' -->#s';
+        $content = preg_replace($pattern, $classic, $page->post_content, 1, $count);
+        if (!$count) {
+            return true;   // already classic or customised: leave it
+        }
     }
     wp_update_post([
         'ID'           => $pageId,
-        'post_content' => "<!-- wp:shortcode -->\n[$shortcode]\n<!-- /wp:shortcode -->",
+        'post_content' => $content,
     ]);
     $log[] = "Page \"{$page->post_title}\" now uses the classic [$shortcode].";
+    return true;
 }
 
 /**
- * Creates the test shop. Returns what it did, one line per change.
+ * Creates the test shop. Returns what it did, one line per change. Records the setup as done (acore_theme_dev_setup
+ * option) only when the shop is complete, so an incomplete run is retried. A required plugin that couldn't be installed
+ * (WP 2FA) doesn't hold that back: acore_theme_dev_retry_plugins() keeps trying it without re-applying the shop settings.
  * $force: also put the classic cart / checkout back, make the info page the front page and re-enable the test payment.
  * $allowInstall: may download missing plugins (administrators, WP-CLI); activating installed ones always happens.
  */
@@ -145,13 +160,14 @@ function acore_theme_dev_setup($force = false, $allowInstall = true)
         $log[] = is_wp_error($infoId) ? 'Info page: ' . $infoId->get_error_message() : 'Page created: ACore Development ([acore_dev_info])';
         $info = is_wp_error($infoId) ? null : get_post($infoId);
     }
+    $complete = (bool) $info;
     if ($info && ($force || get_option('show_on_front') !== 'page' || !get_option('page_on_front'))) {
         update_option('show_on_front', 'page');
         update_option('page_on_front', $info->ID);
         $log[] = 'Front page: ACore Development';
     }
 
-    acore_theme_ensure_plugins($log, $allowInstall);
+    $pluginsActive = acore_theme_ensure_plugins($log, $allowInstall);
     if (!class_exists('WooCommerce') || !taxonomy_exists('product_cat')) {
         $log[] = 'WooCommerce is not loaded yet: the shop is set up on the next page load.';
         return $log;
@@ -169,7 +185,7 @@ function acore_theme_dev_setup($force = false, $allowInstall = true)
 
     $categories = acore_theme_dev_categories();
     foreach (array_keys($categories) as $slug) {
-        acore_theme_dev_category_id($slug, $categories, $log);
+        $complete = acore_theme_dev_category_id($slug, $categories, $log) && $complete;
     }
 
     $order = 0;
@@ -198,6 +214,7 @@ function acore_theme_dev_setup($force = false, $allowInstall = true)
             $log[] = "Product created: $name ($sku)";
         } catch (Exception $e) {
             $log[] = "Product $sku: " . $e->getMessage();
+            $complete = false;
         }
     }
 
@@ -211,7 +228,9 @@ function acore_theme_dev_setup($force = false, $allowInstall = true)
             'post_type'    => 'page',
             'menu_order'   => 1,
         ]);
-        $log[] = is_wp_error($id) ? 'Store page: ' . $id->get_error_message() : 'Page created: Store ([acore_store])';
+        $created  = $id && !is_wp_error($id);   // 0 or a WP_Error: not created
+        $log[]    = $created ? 'Page created: Store ([acore_store])' : 'Store page: ' . (is_wp_error($id) ? $id->get_error_message() : 'not created');
+        $complete = $created && $complete;
     }
 
     // categories from earlier versions: Mount (can't be granted by command) goes when empty; the old names follow
@@ -242,8 +261,8 @@ function acore_theme_dev_setup($force = false, $allowInstall = true)
         }
     }
 
-    acore_theme_dev_classic_page(wc_get_page_id('cart'), 'woocommerce_cart', $force, $log);
-    acore_theme_dev_classic_page(wc_get_page_id('checkout'), 'woocommerce_checkout', $force, $log);
+    $complete = acore_theme_dev_classic_page(wc_get_page_id('cart'), 'woocommerce_cart', 'cart', $force, $log) && $complete;
+    $complete = acore_theme_dev_classic_page(wc_get_page_id('checkout'), 'woocommerce_checkout', 'checkout', $force, $log) && $complete;
 
     // the test payment method, enabled
     $settings = get_option('woocommerce_acore_test_settings', []);
@@ -254,7 +273,34 @@ function acore_theme_dev_setup($force = false, $allowInstall = true)
         $log[] = 'ACore test payment enabled.';
     }
 
-    update_option('acore_theme_dev_setup', ACORE_THEME_DEV_SETUP_VERSION);
+    if ($complete) {
+        update_option('acore_theme_dev_setup', ACORE_THEME_DEV_SETUP_VERSION);
+        if ($pluginsActive) {
+            delete_option('acore_theme_dev_plugins_pending');
+        } else {
+            update_option('acore_theme_dev_plugins_pending', 1, false);
+        }
+    } else {
+        $log[] = 'Setup incomplete: it runs again on the next administrator page load or wp acore-dev setup.';
+    }
+    return $log;
+}
+
+function acore_theme_dev_setup_done()
+{
+    return (int) get_option('acore_theme_dev_setup', 0) >= ACORE_THEME_DEV_SETUP_VERSION;
+}
+
+/**
+ * After the setup, while it left a required plugin not installed (failed download): installs and activates the missing
+ * ones (downloads are rate-limited). Plugins that are installed are left as they are.
+ */
+function acore_theme_dev_retry_plugins($allowInstall)
+{
+    $log = [];
+    if (get_option('acore_theme_dev_plugins_pending') && acore_theme_ensure_plugins($log, $allowInstall, true)) {
+        delete_option('acore_theme_dev_plugins_pending');
+    }
     return $log;
 }
 
@@ -263,22 +309,36 @@ function acore_theme_dev_setup($force = false, $allowInstall = true)
  * changes the shop settings; Docker runs wp acore-dev setup at start). The lock stops two requests from both running it.
  */
 add_action('init', function () {
-    if ((int) get_option('acore_theme_dev_setup', 0) >= ACORE_THEME_DEV_SETUP_VERSION) {
-        return;   // done (it keeps trying on each administrator page load until WooCommerce is active and the shop is set up)
-    }
     if (!is_user_logged_in() || !current_user_can('install_plugins')) {
         return;
     }
-    $lock = (int) get_option('acore_theme_dev_setup_lock', 0);
-    if ($lock && $lock > time() - 300) {
+    if (acore_theme_dev_setup_done()) {
+        $log = acore_theme_dev_retry_plugins(true);
+        if (!empty($log)) {
+            error_log('ACore Development setup: ' . implode(' | ', $log));
+        }
+        return;   // the shop is set up; until then it keeps trying on each administrator page load
+    }
+    // lock value "<time>:<owner>": the time lets a crashed request's lock expire, the owner lets only its request free it
+    global $wpdb;
+    $lock  = (string) get_option('acore_theme_dev_setup_lock', '');
+    $token = time() . ':' . wp_generate_uuid4();
+    if ($lock !== '') {
+        if ((int) $lock > time() - 300) {
+            return;
+        }
+        // expired: take it over only if no other request did first
+        $taken = $wpdb->update($wpdb->options, ['option_value' => $token], ['option_name' => 'acore_theme_dev_setup_lock', 'option_value' => $lock]);
+        wp_cache_delete('acore_theme_dev_setup_lock', 'options');
+        if (!$taken) {
+            return;
+        }
+    } elseif (!add_option('acore_theme_dev_setup_lock', $token, '', false)) {
         return;
     }
-    if (!$lock && !add_option('acore_theme_dev_setup_lock', time(), '', false)) {
-        return;
-    }
-    update_option('acore_theme_dev_setup_lock', time(), false);
     $log = acore_theme_dev_setup(false, true);
-    delete_option('acore_theme_dev_setup_lock');
+    $wpdb->delete($wpdb->options, ['option_name' => 'acore_theme_dev_setup_lock', 'option_value' => $token]);
+    wp_cache_delete('acore_theme_dev_setup_lock', 'options');
     if (!empty($log)) {
         error_log('ACore Development setup: ' . implode(' | ', $log));
     }
@@ -312,12 +372,18 @@ if (defined('WP_CLI') && WP_CLI) {
      * : Only run when this theme version's setup hasn't completed yet (Docker runs it at every start).
      */
     WP_CLI::add_command('acore-dev setup', function ($args, $assoc) {
-        if (!empty($assoc['if-needed']) && (int) get_option('acore_theme_dev_setup', 0) >= ACORE_THEME_DEV_SETUP_VERSION) {
+        if (!empty($assoc['if-needed']) && acore_theme_dev_setup_done()) {
+            foreach (acore_theme_dev_retry_plugins(true) as $line) {
+                WP_CLI::log($line);
+            }
             WP_CLI::success('ACore test shop already set up.');
             return;
         }
         foreach (acore_theme_dev_setup(!empty($assoc['force']), true) as $line) {
             WP_CLI::log($line);
+        }
+        if (!acore_theme_dev_setup_done()) {
+            WP_CLI::error('ACore test shop setup is incomplete (see above).');
         }
         WP_CLI::success('ACore test shop is ready.');
     });

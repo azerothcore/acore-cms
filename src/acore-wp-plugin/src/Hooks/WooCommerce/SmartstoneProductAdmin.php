@@ -43,9 +43,12 @@ class SmartstoneProductAdmin {
         add_action('woocommerce_admin_process_product_object', [__CLASS__, 'save']);
     }
 
-    /** [type, id] from a smartstone_<type>_<id> SKU, or null. */
+    /**
+     * [type, id] from a smartstone_<type>_<id> SKU, or null. A suffix after another "_" (smartstone_9_37_promo, so two
+     * products can sell the same unlock) is allowed. The one rule for the editor and for SmartstoneVanity's fulfillment.
+     */
     public static function parseSku($sku) {
-        if (is_string($sku) && preg_match('/^smartstone_(\d+)_(\d+)$/i', $sku, $m)) {
+        if (is_string($sku) && preg_match('/^smartstone_(\d+)_(\d+)(?:_|$)/i', $sku, $m)) {
             return [(int) $m[1], (int) $m[2]];
         }
         return null;
@@ -86,9 +89,10 @@ class SmartstoneProductAdmin {
                 var id = $('#acore_smartstone_id');
                 var sku = $('#_sku');
                 var fields = $('.acore-smartstone-field');
-                var pattern = /^smartstone_\d+_\d+$/i;
+                var pattern = /^smartstone_(\d+)_(\d+)(?:_|$)/i;
                 var savedSku = sku.val();                                // the SKU stored now
-                var typedSku = pattern.test(savedSku) ? '' : savedSku;   // what the SKU field goes back to when unticked
+                var saved = savedSku.match(pattern);
+                var typedSku = saved ? '' : savedSku;                    // what the SKU field goes back to when unticked
 
                 function update() {
                     var on = enabled.is(':checked');
@@ -96,7 +100,9 @@ class SmartstoneProductAdmin {
                     sku.prop('readonly', on).css('opacity', on ? 0.6 : '');
                     if (on) {
                         // incomplete type / ID: keep the stored SKU (saving reports it and leaves the SKU unchanged)
-                        sku.val(type.val() !== '' && id.val() !== '' ? 'smartstone_' + type.val() + '_' + id.val() : savedSku);
+                        // the same type / ID keeps the stored SKU, suffix included
+                        var same = saved && +saved[1] === +type.val() && +saved[2] === +id.val();
+                        sku.val(type.val() !== '' && id.val() !== '' && !same ? 'smartstone_' + type.val() + '_' + id.val() : savedSku);
                     } else if (sku.val() === '' || pattern.test(sku.val())) {
                         // unticked: no generated SKU left behind (it would tick the box again on the next load)
                         sku.val(typedSku);
@@ -145,10 +151,17 @@ class SmartstoneProductAdmin {
             return;
         }
 
-        $sku = 'smartstone_' . (int) $type . '_' . $id;
+        // the same type / ID keeps the stored SKU, suffix included (smartstone_9_37_promo)
+        $sku = self::parseSku($stored) === [(int) $type, $id] ? $stored : 'smartstone_' . (int) $type . '_' . $id;
         try {
             $product->set_sku($sku);
         } catch (\WC_Data_Exception $e) {
+            // WooCommerce already took the posted SKU field: put the stored SKU back
+            try {
+                $product->set_sku($stored);
+            } catch (\WC_Data_Exception $ignored) {
+                // it was valid until now; nothing better to do
+            }
             \WC_Admin_Meta_Boxes::add_error(sprintf(__('SmartStone product: the SKU %1$s could not be set (%2$s).', 'acore-wp-plugin'), $sku, $e->getMessage()));
             return;
         }
