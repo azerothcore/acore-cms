@@ -841,6 +841,42 @@
                     <input type="submit" name="Submit" class="button-primary" value="<?php esc_attr_e('Save Changes', Opts::I()->page_alias) ?>">
                 </p>
             </form>
+
+            <!-- Log Cleanup: own forms, outside the settings form (forms cannot nest) -->
+            <div class="card p-0" style="margin-top:16px;">
+                <div class="card-body">
+                    <h5><?php esc_html_e('Log Cleanup', 'acore-wp-plugin'); ?></h5>
+                    <hr>
+                    <p style="font-size:12px; color:#646970; margin:0 0 8px;">
+                        <?php esc_html_e('Permanently deletes the entries recorded before the chosen date. This cannot be undone.', 'acore-wp-plugin'); ?>
+                    </p>
+                    <?php
+                    $cleanupForms = [
+                        'soap' => [
+                            __('Delete SOAP logs older than', 'acore-wp-plugin'),
+                            /* translators: %s: date as YYYY-MM-DD */
+                            __('Permanently delete all SOAP logs older than %s? This cannot be undone.', 'acore-wp-plugin'),
+                        ],
+                        'login_history' => [
+                            __('Delete login history (GeoIP) logs older than', 'acore-wp-plugin'),
+                            /* translators: %s: date as YYYY-MM-DD */
+                            __('Permanently delete all login history (GeoIP) logs older than %s? This cannot be undone.', 'acore-wp-plugin'),
+                        ],
+                    ];
+                    foreach ($cleanupForms as $log => [$label, $confirm]):
+                        $inputId = 'acore-log-cleanup-' . $log;
+                    ?>
+                        <form method="post" action="<?= esc_url(admin_url('admin-post.php')) ?>" class="acore-log-cleanup-form" data-confirm="<?= esc_attr($confirm) ?>" style="display:flex; gap:6px; align-items:center; margin-bottom:10px; flex-wrap:wrap;">
+                            <input type="hidden" name="action" value="<?= esc_attr(\ACore\Components\AdminPanel\ACORE_LOG_CLEANUP_ACTION) ?>">
+                            <input type="hidden" name="acore_log" value="<?= esc_attr($log) ?>">
+                            <?php wp_nonce_field(\ACore\Components\AdminPanel\ACORE_LOG_CLEANUP_ACTION . '_' . $log, 'acore_log_cleanup_nonce'); ?>
+                            <label for="<?= esc_attr($inputId) ?>" style="flex:0 0 330px;"><?= esc_html($label) ?></label>
+                            <input type="date" id="<?= esc_attr($inputId) ?>" name="acore_before" required max="<?= esc_attr(current_time('Y-m-d')) ?>">
+                            <button type="submit" class="button acore-btn-danger"><?php esc_html_e('Delete', 'acore-wp-plugin'); ?></button>
+                        </form>
+                    <?php endforeach; ?>
+                </div>
+            </div>
         </div>
     </div>
 </div>
@@ -1544,6 +1580,20 @@
             if (e.key === 'Escape') close();
         });
     }
+
+    /* ── Log Cleanup: ask before the permanent delete ───────────────── */
+    // form.submit() skips this handler, so the confirmed submit goes through.
+    $('.acore-log-cleanup-form').on('submit', function (e) {
+        e.preventDefault();
+        const form = this;
+        const $date = $(form).find('input[name="acore_before"]');
+        const date = $date.val();
+        acoreConfirm(form.dataset.confirm.replace('%s', date), function () {
+            // The input stays editable behind the modal: send the date that was confirmed.
+            $date.val(date);
+            form.submit();
+        });
+    });
 
     /* ── Reset Name Unlock to Defaults ──────────────────────────────── */
     $('#acore-name-unlock-reset').on('click', function () {

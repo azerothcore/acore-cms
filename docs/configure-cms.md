@@ -44,6 +44,10 @@ Players can delete their own game and website accounts from the **Danger zone** 
 - If SOAP fails, nothing is deleted and the next run tries again. The failure is written to the PHP error log.
 - The link lifetime (24 hours) and the wait (7 days) can be changed with the `acore_delete_account_link_ttl` and `acore_delete_account_delay` filters, both in seconds.
 
+### Log cleanup
+
+The SOAP logs and the login history (GeoIP) logs grow over time. To trim them, go to `AzerothCore -> Tools -> Log Cleanup`, pick a date next to the log you want to clean and press `Delete`: every entry recorded before that date is deleted permanently. Each log is cleaned separately, and on a multisite network only the current site's logs are affected.
+
 ### Enable the shop
 
 To add the shop in your website selling items and services you have to:
