@@ -31,7 +31,7 @@ plugins_activate_only=(
     "ACore WP Plugins|acore-wp-plugins"
 )
 
-# List of themes to activate only once (already present in container)
+# List of themes to activate on a fresh install only (already present in container); existing sites keep their theme
 themes_activate_only=(
     "ACore Development|acore-development"   # the default theme: info page and a ready-to-test shop
 )
@@ -129,8 +129,8 @@ done
 for theme in "${themes_activate_only[@]}"; do
     IFS='|' read -r theme_name theme_slug <<< "$theme"
 
-    echo "Activating theme $theme_name ($theme_slug) only once..."
-    handle_theme_activation_once "$theme_slug"
+    echo "Activating theme $theme_name ($theme_slug) on a fresh install only..."
+    handle_theme_activation_once "$theme_slug" "$IS_FIRST_INSTALL"
 done
 
 # ACore Development theme: install the shop plugins and set up the test shop now (on page loads the theme only does

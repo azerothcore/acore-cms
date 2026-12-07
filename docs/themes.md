@@ -9,7 +9,7 @@ NOTE: not all wordpress themes provide the support to Woocommerce (the shop plug
 
 ## ACore Development (included, default)
 
-ACore-CMS comes with a standalone theme in `src/acore-development` (no parent theme or other dependencies). With Docker it is activated once as the default theme; you can switch to any other theme under *Appearance > Themes*.
+ACore-CMS comes with a standalone theme in `src/acore-development` (no parent theme or other dependencies). With Docker it is activated as the default theme on a fresh install only (an existing site keeps its theme); you can switch to any other theme under *Appearance > Themes*.
 
 It sets up everything needed to try the CMS features, once: with Docker when the container starts (`wp acore-dev setup`), otherwise the first time an administrator opens the site (it installs plugins and changes shop settings, so other visitors never trigger it):
 

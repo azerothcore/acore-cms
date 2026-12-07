@@ -342,7 +342,7 @@ themes_install+=(
 
 ACore CMS comes with a default set of plugins and themes that are always installed:
 - Plugins: WooCommerce, WPGraphQL, WPGraphQL ACF, myCred, Advanced Custom Fields, ACore WP Plugins (activation only)
-- Themes: ACore Development (`src/acore-development`, mounted by `docker-compose.yml` and activated once as the default theme)
+- Themes: ACore Development (`src/acore-development`, mounted by `docker-compose.yml` and activated as the default theme on a fresh install only; existing sites keep their theme)
 
 External configurations add to or can override these defaults by modifying the `plugins_install`, `themes_install`, and `plugins_activate_only` arrays.
 

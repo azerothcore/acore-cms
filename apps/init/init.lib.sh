@@ -37,13 +37,22 @@ handle_plugin_activation_once() {
     fi
 }
 
-# Special handling for theme activations that should only be done once
+# Activates a theme on a fresh install only ($2 = 1), so an existing site is never switched away from its own theme.
+# The flag is a WordPress option rather than a file: /usr/src/wordpress isn't a volume and is reset when the container
+# is recreated, while the database keeps the option.
 handle_theme_activation_once() {
     local theme_slug="$1"
-    local activation_flag="/usr/src/wordpress/.${theme_slug}.theme.activated"
+    local is_first_install="${2:-0}"
+    local activation_option="acore_init_theme_${theme_slug//-/_}_handled"
 
-    if [ -f "$activation_flag" ]; then
-        echo "Theme $1 has already been activated; skipping."
+    if wp option get "$activation_option" --allow-root >/dev/null 2>&1; then
+        echo "Theme $1 has already been handled; skipping."
+        return
+    fi
+
+    if [ "$is_first_install" != "1" ]; then
+        echo "Existing site: theme $1 is not activated automatically (activate it in Appearance > Themes if you want it)."
+        wp option add "$activation_option" "existing-site" --autoload=no --allow-root >/dev/null
         return
     fi
 
@@ -53,15 +62,9 @@ handle_theme_activation_once() {
             wp theme enable "$theme_slug" --network --allow-root || echo "Could not network-enable theme $1."
         fi
 
-        # Check if theme is active
-        if ! wp theme status "$theme_slug" --allow-root | grep -q 'Active'; then
-            echo "Activating theme: $1..."
-            wp theme activate "$theme_slug" --allow-root
-            touch "$activation_flag"
-        else
-            echo "Theme $1 is already active."
-            touch "$activation_flag"
-        fi
+        echo "Activating theme: $1..."
+        wp theme activate "$theme_slug" --allow-root
+        wp option add "$activation_option" "activated" --autoload=no --allow-root >/dev/null
     else
         echo "Theme $1 is not installed; skipping."
     fi
