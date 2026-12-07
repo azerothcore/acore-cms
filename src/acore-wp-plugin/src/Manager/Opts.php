@@ -40,6 +40,7 @@ class Opts {
     public $acore_resurrection_scroll="";
     public $acore_resurrection_scroll_days_inactive="180";
     public $acore_item_restoration="";
+    public $acore_item_restoration_sources="0";
     public $acore_smartstone_enabled="";
     public $acore_name_unlock_thresholds = [
         [5, 30], // level < 5 -> 30 days
@@ -94,6 +95,10 @@ class Opts {
     public $acore_security_logging="0";
     public $acore_allow_old_passwords="0";
     public $acore_geoip_lookup="0";
+    // Which service resolves login countries: "ip-api" or "internetdata".
+    public $acore_geoip_provider="ip-api";
+    // Optional, used by the "internetdata" provider only.
+    public $acore_internetdata_api_key="";
     public $acore_totp_master_secret="";
 
     public function __get($property) {

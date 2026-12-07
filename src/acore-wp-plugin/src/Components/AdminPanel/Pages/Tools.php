@@ -3,6 +3,7 @@
     $modulesCsv         = get_option('acore_modules_csv', '');
     $installedModules   = $modulesCsv ? array_map('trim', explode(',', $modulesCsv)) : [];
     $hasResurrectionMod = in_array('mod-resurrection-scroll', $installedModules);
+    $hasEnhancedSupportMod = in_array('mod-enhanced-support', $installedModules);
 
     // If module is missing, treat as disabled for UI purposes
     $scrollEnabled = $hasResurrectionMod && Opts::I()->acore_resurrection_scroll == '1';
@@ -110,6 +111,34 @@
                                         </tr>
                                         <tr>
                                             <th>
+                                                <?php if (!$hasEnhancedSupportMod): ?>
+                                                    <span class="acore-missing-module-wrap">
+                                                        <label class="acore-help-label" style="color:#d63638;" title="Also sells back items players sold to a vendor or disenchanted. The store takes the gold or materials they got for them from the character's bags or bank. Needs ItemDelete.Vendor / ItemDelete.Disenchant in worldserver.conf.">Restore Sold and Disenchanted Items</label>
+                                                        <span class="acore-missing-module-tooltip">Requires module mod-enhanced-support</span>
+                                                    </span>
+                                                <?php else: ?>
+                                                    <label class="acore-help-label" title="Also sells back items players sold to a vendor or disenchanted. The store takes the gold or materials they got for them from the character's bags or bank. Needs ItemDelete.Vendor / ItemDelete.Disenchant in worldserver.conf.">Restore Sold and Disenchanted Items</label>
+                                                <?php endif; ?>
+                                            </th>
+                                            <td>
+                                                <?php if (!$hasEnhancedSupportMod): ?>
+                                                    <input type="hidden" name="acore_item_restoration_sources" value="0">
+                                                    <span class="acore-missing-module-wrap">
+                                                        <select name="acore_item_restoration_sources" id="acore_item_restoration_sources" disabled>
+                                                            <option value="0">Disabled</option>
+                                                        </select>
+                                                        <span class="acore-missing-module-tooltip">Requires module mod-enhanced-support</span>
+                                                    </span>
+                                                <?php else: ?>
+                                                    <select name="acore_item_restoration_sources" id="acore_item_restoration_sources">
+                                                        <option value="0">Disabled</option>
+                                                        <option value="1" <?php if (Opts::I()->acore_item_restoration_sources == '1') echo 'selected'; ?>>Enabled</option>
+                                                    </select>
+                                                <?php endif; ?>
+                                            </td>
+                                        </tr>
+                                        <tr>
+                                            <th>
                                                 <?php if (!$hasResurrectionMod): ?>
                                                     <span class="acore-missing-module-wrap">
                                                         <label class="acore-help-label" style="color:#d63638;" title="Allows inactive characters to be restored via the Scroll of Resurrection module.">Scroll of Resurrection</label>
@@ -187,7 +216,7 @@
                                             </td>
                                         </tr>
                                         <tr>
-                                            <th><label class="acore-help-label" title="When enabled, login IPs are sent to ip-api.com to resolve their country. Disabled keeps IPs in-house (country shows as Unknown). Backfills older Unknown entries in the background within ip-api's free rate limit.">GeoIP Country Lookup</label></th>
+                                            <th><label class="acore-help-label" title="When enabled, login IPs are sent to the selected GeoIP provider to resolve their country. Disabled keeps IPs in-house (country shows as Unknown). Backfills older Unknown entries in the background within the provider's rate limits.">GeoIP Country Lookup</label></th>
                                             <td>
                                                 <input type="hidden" name="acore_geoip_lookup" value="0">
                                                 <span id="acore-geoip-wrap"
@@ -198,6 +227,35 @@
                                                         <option value="1" <?php if (Opts::I()->acore_geoip_lookup == '1') echo 'selected'; ?>>Enabled</option>
                                                     </select>
                                                 </span>
+                                            </td>
+                                        </tr>
+                                        <tr>
+                                            <th><label class="acore-help-label" title="Which service resolves the country of a login IP. ip-api.com is the default.">GeoIP Provider</label></th>
+                                            <td>
+                                                <span id="acore-geoip-provider-wrap"
+                                                      class="<?= Opts::I()->acore_security_logging != '1' ? 'acore-days-inactive-disabled' : '' ?>"
+                                                      title="<?= Opts::I()->acore_security_logging != '1' ? 'Security Logging must be enabled' : '' ?>">
+                                                    <select name="acore_geoip_provider" id="acore_geoip_provider" <?= Opts::I()->acore_security_logging != '1' ? 'disabled' : '' ?>>
+                                                        <option value="ip-api" <?php if (Opts::I()->acore_geoip_provider != 'internetdata') echo 'selected'; ?>>ip-api.com</option>
+                                                        <option value="internetdata" <?php if (Opts::I()->acore_geoip_provider == 'internetdata') echo 'selected'; ?>>InternetData</option>
+                                                    </select>
+                                                </span>
+                                            </td>
+                                        </tr>
+                                        <tr>
+                                            <th><label class="acore-help-label" title="Optional, and only used when the provider is InternetData. It works without a key; when set, it is sent as a Bearer token.">InternetData API Key</label></th>
+                                            <td>
+                                                <span id="acore-internetdata-key-wrap"
+                                                      class="<?= Opts::I()->acore_security_logging != '1' ? 'acore-days-inactive-disabled' : '' ?>"
+                                                      title="<?= Opts::I()->acore_security_logging != '1' ? 'Security Logging must be enabled' : '' ?>">
+                                                    <input type="password" name="acore_internetdata_api_key" id="acore_internetdata_api_key"
+                                                        value="<?= esc_attr(Opts::I()->acore_internetdata_api_key) ?>"
+                                                        autocomplete="new-password" spellcheck="false"
+                                                        placeholder="optional"
+                                                        <?= Opts::I()->acore_security_logging != '1' ? 'disabled' : '' ?>
+                                                        style="width:100%;max-width:480px;font-family:monospace;">
+                                                </span>
+                                                <p class="description">When InternetData is the provider, login IPs are sent to it: see its <a href="https://internetdata.io/terms" target="_blank" rel="noopener">terms</a> and <a href="https://internetdata.io/privacy" target="_blank" rel="noopener">privacy policy</a>.</p>
                                             </td>
                                         </tr>
                                         <tr>
@@ -1242,9 +1300,10 @@
     /* GeoIP depends on Security Logging being enabled */
     $('#acore_security_logging').on('change', function(){
         var on = $(this).val() === '1';
-        $('#acore-geoip-wrap').toggleClass('acore-days-inactive-disabled', !on)
+        $('#acore-geoip-wrap, #acore-geoip-provider-wrap, #acore-internetdata-key-wrap')
+             .toggleClass('acore-days-inactive-disabled', !on)
              .attr('title', on ? '' : 'Security Logging must be enabled');
-        $('#acore_geoip_lookup').prop('disabled', !on);
+        $('#acore_geoip_lookup, #acore_geoip_provider, #acore_internetdata_api_key').prop('disabled', !on);
     });
 
     /* ── 2FA helpers ──────────────────────────────────────────────────── */

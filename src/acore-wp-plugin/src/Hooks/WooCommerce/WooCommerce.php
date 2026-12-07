@@ -5,6 +5,7 @@ namespace ACore\Hooks\WooCommerce;
 use ACore\Manager\Common;
 use ACore\Manager\ACoreServices;
 
+require_once __DIR__ . "/ModelViewer.php";
 require_once __DIR__ . "/FieldElements.php";
 require_once __DIR__ . "/ItemSend.php";
 require_once __DIR__ . "/CharChange.php";

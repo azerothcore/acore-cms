@@ -19,7 +19,7 @@ class FieldElements {
         $account = $accRepo->findOneByUsername($username);
         if (!$account) {
           // if the account does not exist in the core database
-          echo '<br><br><span style="color: #ff7961;">Please <a href="/wp-login.php">log-in</a> or <a href="/wp-login.php?action=register">register</a> an account.</span><br>';
+          self::loginPrompt();
           self::disableAddToCart();
           return;
         }
@@ -91,9 +91,13 @@ class FieldElements {
                     . ($isBlocked ? ' disabled' : '') . ($firstChar && $firstChar->getGuid() == $character->getGuid() ? ' selected' : '') . '>'
                     . esc_html($label) . ($isBlocked ? ' (' . esc_html__('not possible', 'acore-wp-plugin') . ')' : '') . '</option>';
             }
+            // Lets the 3D viewer show the product alone; adding to the cart refuses guid 0, so buying still needs a character.
+            if (!$deleted && ModelViewer::usesCharacterSelect()) {
+                echo '<option value="0" data-preview-only="1">' . esc_html__('No character (preview only)', 'acore-wp-plugin') . '</option>';
+            }
             ?>
         </select>
-        <?php self::charPicker($options, $firstChar); ?>
+        <?php self::charPicker($options, $firstChar, !$deleted && ModelViewer::usesCharacterSelect()); ?>
         <br>
         <br>
         <?php
@@ -133,8 +137,9 @@ class FieldElements {
      * The character dropdown as the characters list shows them: race and class icons with their faction / class
      * borders, the name and the level. It drives the hidden #acore_char_sel select (value + change event), so the form
      * and any code listening to the select keep working. $options: [character, label, blocked] from charList().
+     * $previewOnly adds the 3D viewer's "No character (preview only)" choice (value 0).
      */
-    private static function charPicker(array $options, $selected): void {
+    private static function charPicker(array $options, $selected, bool $previewOnly = false): void {
         $item = function ($character, $label, $isBlocked) {
             return '<span class="acore-char-picker-item">'
                 . self::charIconsHtml($character->getRace(), $character->getClass(), $character->getCharIconUrl(), $character->getClassIconUrl(), 24)
@@ -201,6 +206,10 @@ class FieldElements {
                         . ' aria-selected="' . ($isSelected ? 'true' : 'false') . '"' . ($isBlocked ? ' aria-disabled="true"' : '')
                         . ' style="' . esc_attr(\ACore\Utils\AcoreCharColors::rowStyle($character->getClass(), $character->getRace())) . '">'
                         . $item($character, $label, $isBlocked) . '</li>';
+                }
+                if ($previewOnly) {
+                    echo '<li role="option" tabindex="-1" data-value="0" aria-selected="false"><span class="acore-char-picker-item">'
+                        . '<span class="acore-char-picker-name">' . esc_html__('No character (preview only)', 'acore-wp-plugin') . '</span></span></li>';
                 } ?>
             </ul>
         </div>
@@ -431,6 +440,26 @@ class FieldElements {
         <?php
     }
 
+    /**
+     * Loads web/assets/icon-select, which shows the icons of selects with a data-icon-select
+     * attribute. Scripts go in the footer, so they run before the 3D viewer's module.
+     */
+    public static function enqueueIconSelect(): void {
+        foreach (['style' => 'icon-select.css', 'script' => 'icon-select.js'] as $type => $file) {
+            $path = 'web/assets/icon-select/' . $file;
+            $version = @filemtime(ACORE_PATH_PLG . $path) ?: null;
+            if ($type === 'style') {
+                wp_enqueue_style('acore-icon-select', ACORE_URL_PLG . $path, [], $version);
+            } else {
+                wp_enqueue_script('acore-icon-select', ACORE_URL_PLG . $path, [], $version, true);
+            }
+        }
+    }
+
+    public static function loginPrompt(): void {
+        echo '<br><br><span style="color: #ff7961;">Please <a href="/wp-login.php">log-in</a> or <a href="/wp-login.php?action=register">register</a> an account.</span><br>';
+    }
+
     public static function destCharacter($label): void {
         ?>
         <div class="acore-gift-field">
@@ -449,108 +478,12 @@ class FieldElements {
         <?php
     }
 
-    public static function get3dViewer(int $itemId = 0): void {
-
-        global $post;
-        $is_3d_enabled = get_post_meta($post->ID, '_custom_3d_checkbox', true) === 'yes';
-        $race = get_post_meta($post->ID, '_3d_race', true);
-        $gender = get_post_meta($post->ID, '_3d_gender', true);
-        $gender = $gender === '2' ? rand(0, 1) : $gender;
-        $creatureDisplayId = get_post_meta($post->ID, '_3d_npc_displayid', true);
-        $itemDisplayId = get_post_meta($post->ID, '_3d_item_displayid', true);
-        $isSingleItem = get_post_meta($post->ID, '_3d_single_item', true)  === 'yes';
-
-        if ($itemId === 0 && $creatureDisplayId === '') {
-            return;
-        }
-
-        if (!$is_3d_enabled) {
-            return;
-        }
-
-        ?>
-        <script>$ = jQuery;</script>
-        <script src="https://wowgaming.altervista.org/modelviewer/scripts/viewer.min.js"></script>
-        <script type="module">
-            import { generateModels } from "<?= ACORE_URL_PLG . "web/libraries/wow-model-viewer/index.js" ?>";
-
-            function show3dModel(displayId, entity, inventoryType=0, race=1, gender=0) {
-                let model;
-                if (entity === 'item') {
-                    <?php if ($isSingleItem) { ?>
-
-                    const HEAD_INVENTORY_TYPE = 1;
-                    const SHOULDER_INVENTORY_TYPE = 3;
-                    const WEAPONS_INVENTORY_TYPE =[13,14,15,17,21,22,23,25,26];
-                    let type;
-
-                    if (WEAPONS_INVENTORY_TYPE.includes(inventoryType)) {
-                        type = 1; // WEAPON
-                    } else if (inventoryType === HEAD_INVENTORY_TYPE) {
-                        type = 2; // HEAD
-                    } else if (inventoryType === SHOULDER_INVENTORY_TYPE) {
-                        type = 4; // SHOULDER
-                    }
-                
-                    model = {
-                        type,
-                        id: displayId,
-                    };
-                    <?php } else { ?>
-                        const character = {
-                            race,
-                            gender,
-                            skin: 0,
-                            face: 0,
-                            hairStyle: 0,
-                            hairColor: 0,
-                            facialStyle: 0,
-                            items: [
-                                [inventoryType,  displayId],
-                            ],
-                        };
-                        model = character;
-                    <?php } ?>
-
-                }
-                else if (entity === 'npc') {
-                    model = {
-                        type: 8,
-                        id: displayId,
-                    };
-                }
-
-                const wow3dviewerId = 'acore-3d-viewer-<?= $itemId ?>';
-                const productElementCSSclass = '.woocommerce-product-gallery';
-                document.querySelector(productElementCSSclass).innerHTML = '';
-                document.querySelector(productElementCSSclass).style.backgroundColor='black';
-                document.querySelector(productElementCSSclass).id = wow3dviewerId;
-                generateModels(1, `#${wow3dviewerId}`, model);
-            }
-
-            <?php if ($creatureDisplayId !== '') { ?>
-            show3dModel(<?= $creatureDisplayId ?>, 'npc');
-            <?php } else { ?>
-            fetch('https://wowgaming.altervista.org/modelviewer/data/get-displayid.php?type=item&id=<?= $itemId ?>')
-                .then(response => response.text())
-                .then(data => {
-                    let [displayId, entity, inventoryType] = data.split(',');
-
-                    <?php if ($itemDisplayId !== '') { ?>
-                        displayId = <?= $itemDisplayId ?>;
-                    <?php } ?>
-
-                    inventoryType = Number(inventoryType);
-                    <?php if ($race !== '' && $gender !== '') { ?>
-                        show3dModel(displayId, entity, inventoryType, <?= $race ?>, <?= $gender ?>);
-                    <?php } else { ?>
-                        show3dModel(displayId, entity, inventoryType);
-                    <?php } ?>
-                });
-            <?php } ?>
-        </script>
-
-        <?php
+    /**
+     * @param int    $id   item id, itemset id, or 0 for products that only force an NPC display id
+     * @param string $kind 'item' or 'itemset'
+     */
+    public static function get3dViewer(int $id = 0, string $kind = 'item'): void {
+        ModelViewer::render($id, $kind);
     }
 
 }
