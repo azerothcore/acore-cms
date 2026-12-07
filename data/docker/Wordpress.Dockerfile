@@ -49,8 +49,11 @@ COPY data/docker/php-security.ini /usr/local/etc/php/conf.d/security.ini
 # Install Composer
 RUN curl -sS https://getcomposer.org/installer | php -- --install-dir=/usr/local/bin --filename=composer
 
-RUN wget --no-check-certificate -O /usr/local/bin/wp \
+# WP-CLI 3 no longer forces memory_limit=-1, and loading WooCommerce's REST-based
+# CLI commands needs more than the 128M set for PHP-FPM in upload.ini.
+RUN wget --no-check-certificate -O /usr/local/bin/wp-cli.phar \
        https://raw.githubusercontent.com/wp-cli/builds/gh-pages/phar/wp-cli.phar \
+    && printf '#!/bin/sh\nexec php -d memory_limit=-1 /usr/local/bin/wp-cli.phar "$@"\n' > /usr/local/bin/wp \
     && chmod +x /usr/local/bin/wp
 
 # Add init script for runtime configuration
