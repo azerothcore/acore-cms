@@ -250,7 +250,7 @@
                                                       title="<?= Opts::I()->acore_security_logging != '1' ? 'Security Logging must be enabled' : '' ?>">
                                                     <input type="password" name="acore_internetdata_api_key" id="acore_internetdata_api_key"
                                                         value="<?= esc_attr(Opts::I()->acore_internetdata_api_key) ?>"
-                                                        autocomplete="off" spellcheck="false"
+                                                        autocomplete="new-password" spellcheck="false"
                                                         placeholder="optional"
                                                         <?= Opts::I()->acore_security_logging != '1' ? 'disabled' : '' ?>
                                                         style="width:100%;max-width:480px;font-family:monospace;">

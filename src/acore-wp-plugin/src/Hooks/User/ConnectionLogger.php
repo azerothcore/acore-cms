@@ -232,8 +232,9 @@ function acore_geoip_internetdata_note_limit($response): void {
     );
 }
 
-// One InternetData lookup. Returns the ISO country code, '' when it answered with no
-// country, or null when the request failed (error, rate limit or any other status).
+// One InternetData lookup. Returns the ISO country code, 'Local' for an address it calls a bogon
+// (6to4 or a documentation range, which the public-IP check lets through), '' when it answered
+// with no country, or null when the request failed (error, rate limit or any other status).
 function acore_geoip_internetdata_country($ip): ?string {
     $headers = ['Accept' => 'application/json'];
     // The key is optional: without one the API still answers the country.
@@ -254,7 +255,10 @@ function acore_geoip_internetdata_country($ip): ?string {
         return null;
     }
 
-    $data    = json_decode(wp_remote_retrieve_body($response), true);
+    $data = json_decode(wp_remote_retrieve_body($response), true);
+    if (($data['is_bogon'] ?? false) === true) {
+        return 'Local';
+    }
     $country = $data['location']['country'] ?? null;
     if (is_string($country) && preg_match('/^[A-Za-z]{2}$/', $country)) {
         return strtoupper($country);
@@ -300,7 +304,7 @@ function acore_lookup_country($ip) {
 
 /* GeoIP backfill: resolve Unknown countries in the background, oldest first,
    reusing known IPs and using the batch endpoint, within ip-api's limits.
-   InternetData has no batch endpoint, so it looks the same IPs up one by one. */
+   InternetData's batch endpoint needs a paid plan, so it looks the same IPs up one by one. */
 add_filter('cron_schedules', function ($s) {
     if (!isset($s['acore_5min'])) {
         $s['acore_5min'] = ['interval' => 300, 'display' => 'Every 5 minutes (ACore)'];
