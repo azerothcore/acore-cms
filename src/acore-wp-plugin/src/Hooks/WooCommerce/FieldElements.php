@@ -44,7 +44,7 @@ class FieldElements {
 
         if (!$deleted && (!$characters || count($characters) == 0)) {
             echo '<br><span style="color: red;">You have to create a character in-game to use this service</span><br><br><br>';
-            self::disableAddToCart();
+            self::disableAddToCart(true);
             return;
         }
 
@@ -103,7 +103,7 @@ class FieldElements {
         <?php
         if ($firstChar === null) {
             echo '<p style="color: #ff7961;">' . esc_html__('None of your characters can use this service.', 'acore-wp-plugin') . '</p>';
-            self::disableAddToCart();
+            self::disableAddToCart(true);
         }
         if ($bannedChars) {
             echo "Some characters in your account are banned: <br>";
@@ -114,19 +114,46 @@ class FieldElements {
     /**
      * The service can't be bought (no account / character): grey out the product form's "Add to cart" button.
      * The cart validation refuses it anyway; this only saves a pointless click.
+     * $giftAllowed: the buyer may still gift the service (CharChange's gift field), so the button comes back while a
+     * recipient is filled in; the cart validation accepts a gift without a character of the buyer's own.
      */
-    private static function disableAddToCart(): void {
+    private static function disableAddToCart(bool $giftAllowed = false): void {
         ?>
         <script>
             (function (script) {
                 const form = script.closest("form.cart") || document.querySelector("form.cart");
-                const button = form && form.querySelector('button[type="submit"], .single_add_to_cart_button');
-                if (button) {
-                    button.disabled = true;
-                    button.classList.add("disabled");
-                    button.setAttribute("aria-disabled", "true");
-                    button.style.opacity = "0.5";
-                    button.style.cursor = "not-allowed";
+                if (!form) {
+                    return;
+                }
+                const giftAllowed = <?= $giftAllowed ? 'true' : 'false' ?>;
+                function update() {
+                    const button = form.querySelector(".single_add_to_cart_button") || form.querySelector('button[type="submit"]');
+                    if (!button) {
+                        return;
+                    }
+                    const gift = giftAllowed && form.querySelector(".acore-gift-service .acore_char_dest");
+                    const blocked = !(gift && gift.value.trim() !== "");
+                    button.disabled = blocked;
+                    button.setAttribute("aria-disabled", blocked ? "true" : "false");
+                    button.style.opacity = blocked ? "0.5" : "";
+                    button.style.cursor = blocked ? "not-allowed" : "";
+                }
+                function start() {
+                    update();
+                    if (giftAllowed) {
+                        form.addEventListener("input", update);
+                        // the gift toggle and a variation change clear the recipient without an input event
+                        form.addEventListener("click", () => setTimeout(update, 0));
+                        if (window.jQuery) {
+                            jQuery(form).on("found_variation reset_data", () => setTimeout(update, 0));
+                        }
+                    }
+                }
+                // this runs from a hook printed before WooCommerce's button: wait until the form is complete
+                if (document.readyState === "loading") {
+                    document.addEventListener("DOMContentLoaded", start);
+                } else {
+                    start();
                 }
             })(document.currentScript);
         </script>
@@ -155,14 +182,14 @@ class FieldElements {
             <style>
                 .acore-char-picker { position: relative; display: inline-block; width: 340px; max-width: 100%; }
                 .acore-char-picker-btn { display: flex; align-items: center; gap: 8px; width: 100%; min-height: 44px; padding: 6px 10px; margin: 0;
-                    background: var(--acore-surface, #fff); color: inherit; font: inherit; text-align: left; cursor: pointer;
+                    background: var(--acore-surface, #fff); color: var(--acore-text, #1d2327); font: inherit; text-align: left; cursor: pointer;
                     border: 1px solid var(--acore-border, #8c8f94); border-radius: 6px; box-shadow: none; text-transform: none; letter-spacing: normal; }
-                .acore-char-picker-btn:hover { background: var(--acore-surface, #fff); color: inherit; border-color: var(--acore-accent, #2271b1); }
+                .acore-char-picker-btn:hover { background: var(--acore-surface, #fff); color: var(--acore-text, #1d2327); border-color: var(--acore-accent, #2271b1); }
                 .acore-char-picker-btn:focus-visible { outline: 2px solid var(--acore-accent, #2271b1); outline-offset: 1px; }
                 .acore-char-picker-current { display: block; flex: 1; min-width: 0; }
                 .acore-char-picker-caret { flex: none; opacity: 0.7; }
                 .acore-char-picker-list { position: absolute; z-index: 100; left: 0; right: 0; top: calc(100% + 4px); margin: 0; padding: 4px;
-                    list-style: none; max-height: 340px; overflow-y: auto; background: var(--acore-surface, #fff);
+                    list-style: none; max-height: 340px; overflow-y: auto; background: var(--acore-surface, #fff); color: var(--acore-text, #1d2327);
                     border: 1px solid var(--acore-border, #8c8f94); border-radius: 6px; box-shadow: var(--acore-shadow, 0 6px 20px rgba(0, 0, 0, 0.25)); }
                 .acore-char-picker-list[hidden] { display: none; }
                 .acore-char-picker-list li { margin: 0 0 4px; padding: 4px 8px; border-radius: 4px; cursor: pointer; list-style: none; }
