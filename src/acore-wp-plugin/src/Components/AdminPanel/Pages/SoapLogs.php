@@ -116,8 +116,13 @@
                                 }
                                 echo "<td>{$item->result}</td>";
                                 echo "<td>{$item->command}</td>";
+                                // user_id 0 (gateway callbacks with no logged-in user) or a deleted user
                                 $user_info = get_userdata($item->user_id);
-                                echo '<td><a href="' . get_edit_user_link($item->user_id) . '">' . $user_info->user_login . '</a></td>';
+                                if ($user_info) {
+                                    echo '<td><a href="' . esc_url(get_edit_user_link($item->user_id)) . '">' . esc_html($user_info->user_login) . '</a></td>';
+                                } else {
+                                    echo '<td>' . esc_html__('(no user)', 'acore-wp-plugin') . '</td>';
+                                }
                                 echo "<td>{$item->order_id}</td>";
                                 echo "<td>{$item->executed_at}</td></tr>";
                             }
