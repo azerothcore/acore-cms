@@ -1586,8 +1586,11 @@
     $('.acore-log-cleanup-form').on('submit', function (e) {
         e.preventDefault();
         const form = this;
-        const date = $(form).find('input[name="acore_before"]').val();
+        const $date = $(form).find('input[name="acore_before"]');
+        const date = $date.val();
         acoreConfirm(form.dataset.confirm.replace('%s', date), function () {
+            // The input stays editable behind the modal: send the date that was confirmed.
+            $date.val(date);
             form.submit();
         });
     });
