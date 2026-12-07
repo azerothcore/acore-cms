@@ -115,7 +115,7 @@ class CarbonCopy extends \ACore\Lib\WpClass {
                             // refused, account not found, SOAP error message) means they were NOT added. A SOAP client
                             // that can't even be created throws: handled the same way, and the next items still run.
                             try {
-                                $res = $soap->addCCTickets($accountName, $item["qty"]);
+                                $res = $soap->addCCTickets($accountName, $item["qty"], $order_id);
                                 // false (no answer at all) is not a success either; an empty answer (""/null) is
                                 $reply = $res instanceof \Exception ? $res->getMessage()
                                     : ($res === false ? "no answer from the server" : trim((string) $res));

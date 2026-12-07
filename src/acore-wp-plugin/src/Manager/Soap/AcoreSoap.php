@@ -18,7 +18,11 @@ class AcoreSoap
         return $this->params != null;
     }
 
-    public function executeCommand($command, $logCommand = false, $orderId = null)
+    /**
+     * $isSuccess (optional): function ($reply) telling whether the command's reply means it worked, for the SOAP log's
+     * success column. Without it any reply counts as a success; a SOAP error is always a failure.
+     */
+    public function executeCommand($command, $logCommand = false, $orderId = null, ?callable $isSuccess = null)
     {
         if (!$this->params) {
             throw new \Exception("Soap service is not configured, please use configure() function before!");
@@ -50,7 +54,7 @@ class AcoreSoap
             $result = $soap->executeCommand(new \SoapParam($command, 'command'));
             if ($logCommand) {
                 $wpdb->query(
-                    $wpdb->prepare($query, [$command, 1, $result])
+                    $wpdb->prepare($query, [$command, ($isSuccess === null || $isSuccess($result)) ? 1 : 0, $result])
                 );
             }
             return $result;
