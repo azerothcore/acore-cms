@@ -25,10 +25,14 @@ require_once __DIR__ . "/SkuLowercase.php";
 add_action('woocommerce_admin_order_data_after_billing_address', __NAMESPACE__ . '\woo_display_order_username', 10, 1);
 
 function woo_display_order_username($order) {
-    global $post;
+    // no global $post on the HPOS order screen, use the hook's order
+    $customer_user = $order->get_customer_id();
+    $user = $customer_user ? \get_userdata($customer_user) : false;
+    if (!$user) {
+        return; // guest order or deleted user
+    }
 
-    $customer_user = \get_post_meta($post->ID, '_customer_user', true);
-    echo '<p><strong style="display: block;">' . __('Customer Username', 'acore-wp-plugin') . ':</strong> <a href="user-edit.php?user_id=' . $customer_user . '">' . \get_userdata($customer_user)->user_login . '</a></p>';
+    echo '<p><strong style="display: block;">' . __('Customer Username', 'acore-wp-plugin') . ':</strong> <a href="user-edit.php?user_id=' . $customer_user . '">' . \esc_html($user->user_login) . '</a></p>';
 }
 
 // avoid some emails to admin
