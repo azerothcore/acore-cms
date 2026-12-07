@@ -21,6 +21,9 @@ defined('ABSPATH') || exit;
 /** Bump to make every development site run the setup again (it only ever adds what's missing). */
 define('ACORE_THEME_DEV_SETUP_VERSION', 7);
 
+/** The setup's last log line when something required is still missing (the only sign of it once a site was set up). */
+define('ACORE_THEME_DEV_SETUP_INCOMPLETE', 'Setup incomplete: it runs again on the next administrator page load or wp acore-dev setup.');
+
 /** Categories: slug => [name, parent slug or null]. */
 function acore_theme_dev_categories()
 {
@@ -157,8 +160,9 @@ function acore_theme_dev_setup($force = false, $allowInstall = true)
             'post_type'    => 'page',
             'menu_order'   => 0,
         ]);
-        $log[] = is_wp_error($infoId) ? 'Info page: ' . $infoId->get_error_message() : 'Page created: ACore Development ([acore_dev_info])';
-        $info = is_wp_error($infoId) ? null : get_post($infoId);
+        $created = $infoId && !is_wp_error($infoId);   // 0 or a WP_Error: not created
+        $log[]   = $created ? 'Page created: ACore Development ([acore_dev_info])' : 'Info page: ' . (is_wp_error($infoId) ? $infoId->get_error_message() : 'not created');
+        $info    = $created ? get_post($infoId) : null;
     }
     $complete = (bool) $info;
     if ($info && ($force || get_option('show_on_front') !== 'page' || !get_option('page_on_front'))) {
@@ -170,9 +174,11 @@ function acore_theme_dev_setup($force = false, $allowInstall = true)
     $pluginsActive = acore_theme_ensure_plugins($log, $allowInstall);
     if (!class_exists('WooCommerce') || !taxonomy_exists('product_cat')) {
         $log[] = 'WooCommerce is not loaded yet: the shop is set up on the next page load.';
+        $log[] = ACORE_THEME_DEV_SETUP_INCOMPLETE;
         return $log;
     }
     if (!acore_theme_points_defaults($log)) {
+        $log[] = ACORE_THEME_DEV_SETUP_INCOMPLETE;
         return $log;   // myCred loads on the next page load: the setup finishes then
     }
     acore_theme_woocommerce_defaults($log);
@@ -281,7 +287,7 @@ function acore_theme_dev_setup($force = false, $allowInstall = true)
             update_option('acore_theme_dev_plugins_pending', 1, false);
         }
     } else {
-        $log[] = 'Setup incomplete: it runs again on the next administrator page load or wp acore-dev setup.';
+        $log[] = ACORE_THEME_DEV_SETUP_INCOMPLETE;
     }
     return $log;
 }
@@ -379,10 +385,12 @@ if (defined('WP_CLI') && WP_CLI) {
             WP_CLI::success('ACore test shop already set up.');
             return;
         }
-        foreach (acore_theme_dev_setup(!empty($assoc['force']), true) as $line) {
+        $log = acore_theme_dev_setup(!empty($assoc['force']), true);
+        foreach ($log as $line) {
             WP_CLI::log($line);
         }
-        if (!acore_theme_dev_setup_done()) {
+        // this run's result: a site set up by an earlier run stays recorded as done
+        if (!acore_theme_dev_setup_done() || in_array(ACORE_THEME_DEV_SETUP_INCOMPLETE, $log, true)) {
             WP_CLI::error('ACore test shop setup is incomplete (see above).');
         }
         WP_CLI::success('ACore test shop is ready.');
