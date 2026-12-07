@@ -19,6 +19,8 @@ const MODEL_TYPE = { WEAPON: 1, HELMET: 2, SHOULDER: 4, NPC: 8 };
 const INVENTORY_TYPE = {
   HEAD: 1,
   SHOULDERS: 3,
+  CLOAK: 16,
+  TABARD: 19,
   ONE_HAND: 13,
   SHIELD: 14,
   RANGED: 15,
@@ -47,14 +49,26 @@ const SLOT_GROUP = {
 const MOUNT_CAMERA_AZIMUTH = (3 * Math.PI) / 2 + 0.8;
 const MOUNT_CAMERA_TIMEOUT_MS = 20000;
 
+// Slots the visitor can hide with a checkbox below the viewer, keyed by their viewer slot.
+const HIDEABLE_SLOTS = [
+  [INVENTORY_TYPE.HEAD, "hideHelmet"],
+  [INVENTORY_TYPE.CLOAK, "hideCloak"],
+  [INVENTORY_TYPE.TABARD, "hideTabard"],
+];
+
 const STORAGE_PREFIX = "acore3d:";
 const CANVAS_ID = "acore-3d-viewer-canvas";
+const RACE_ICON_URL = new URL("../race/", import.meta.url).href;
 
 const select = document.getElementById("acore_char_sel");
 const characters = config.characters || [];
+let fieldCount = 0;
 const ui = buildUi();
 let viewer = null;
 let renderToken = 0;
+const hiddenSlots = new Set();
+// items of the character on screen before hiding slots, null when the model isn't a character
+let shownItems = null;
 const displayCache = new Map();
 const productPromise = resolveProduct();
 
@@ -84,26 +98,58 @@ function buildUi() {
   const gender = labelledSelect(controls, config.i18n.gender, [[0, config.i18n.male], [1, config.i18n.female]]);
   race.value = String(config.defaults.race);
   gender.value = String(config.defaults.gender);
-  race.addEventListener("change", render);
-  gender.addEventListener("change", render);
+  // Like Keira3: race icons follow the selected gender, gender icons the selected race.
+  // web/assets/icon-select/icon-select.js, loaded before this module
+  const raceMenu = window.acoreIconSelect.enhance(race, (option) => [raceIcon(option.value, gender.value)]);
+  const genderMenu = window.acoreIconSelect.enhance(gender, (option) => [raceIcon(race.value, option.value)]);
+  race.addEventListener("change", () => {
+    genderMenu.refresh();
+    render();
+  });
+  gender.addEventListener("change", () => {
+    raceMenu.refresh();
+    render();
+  });
 
-  gallery.append(canvas, controls, status);
-  return { canvas, status, controls, race, gender };
+  const toggles = document.createElement("div");
+  toggles.className = "acore-3d-viewer__toggles";
+  toggles.hidden = true;
+  for (const [slot, text] of HIDEABLE_SLOTS) {
+    const label = document.createElement("label");
+    label.dataset.slot = String(slot);
+    const checkbox = document.createElement("input");
+    checkbox.type = "checkbox";
+    checkbox.addEventListener("change", () => toggleSlot(slot, checkbox.checked));
+    label.append(checkbox, " " + config.i18n[text]);
+    toggles.append(label);
+  }
+
+  gallery.append(canvas, controls, toggles, status);
+  return { canvas, status, controls, toggles, race, gender };
 }
 
 function labelledSelect(parent, text, options) {
-  const label = document.createElement("label");
-  label.textContent = text + " ";
+  const id = `acore-3d-viewer-field-${++fieldCount}`;
+  const field = document.createElement("div");
+  field.className = "acore-3d-viewer__field";
+  const label = document.createElement("span");
+  label.id = `${id}-label`;
+  label.textContent = text;
   const sel = document.createElement("select");
+  sel.id = id;
   for (const [value, name] of options) {
     const option = document.createElement("option");
     option.value = String(value);
     option.textContent = name;
     sel.append(option);
   }
-  label.append(sel);
-  parent.append(label);
+  field.append(label, sel);
+  parent.append(field);
   return sel;
+}
+
+function raceIcon(race, gender) {
+  return `${RACE_ICON_URL}${Number(race)}${Number(gender) === 1 ? "f" : "m"}.webp`;
 }
 
 function initCharacterSelect() {
@@ -204,6 +250,17 @@ async function render() {
     return;
   }
   ui.controls.hidden = !showRaceGender;
+  shownItems = model.items || null;
+  // only the checkboxes for pieces the model wears
+  let anyToggle = false;
+  for (const label of ui.toggles.children) {
+    label.hidden = !shownItems || !shownItems.some(([slot]) => String(slot) === label.dataset.slot);
+    anyToggle = anyToggle || !label.hidden;
+  }
+  ui.toggles.hidden = !anyToggle;
+  if (shownItems) {
+    model = { ...model, items: shownItems.filter(([slot]) => !hiddenSlots.has(slot)) };
+  }
   destroyViewer();
   try {
     const created = await generateModels(1, `#${CANVAS_ID}`, model, "live", extraOptions);
@@ -221,6 +278,21 @@ async function render() {
     if (token === renderToken) {
       setStatus(config.i18n.unavailable);
     }
+  }
+}
+
+/**
+ * Hides or shows back what the character wears in a slot. The model is rebuilt: swapping the
+ * slot in place (updateItemViewer) leaves a hidden helmet's head without its hair.
+ */
+function toggleSlot(slot, hide) {
+  if (hide) {
+    hiddenSlots.add(slot);
+  } else {
+    hiddenSlots.delete(slot);
+  }
+  if (shownItems && shownItems.some(([itemSlot]) => itemSlot === slot)) {
+    render();
   }
 }
 
@@ -257,6 +329,10 @@ function destroyViewer() {
 
 function safeDestroy(instance) {
   try {
+    // destroy() only detaches the canvas: free its WebGL context now, or after a few rebuilds the
+    // browser hits its context limit ("Too many active WebGL contexts")
+    const canvas = instance?.renderer?.canvas?.[0];
+    canvas?.getContext("webgl")?.getExtension("WEBGL_lose_context")?.loseContext();
     instance?.destroy();
   } catch (e) {
     // a viewer still loading its assets can throw on destroy; it is discarded anyway

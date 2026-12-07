@@ -45,21 +45,8 @@ class FieldElements {
         <br>
         <label for="acore_char_sel">Select the character: </label>
         <br>
-        <?php
-         if (!$deleted) {
-             if ($characters && count($characters) > 0) { ?>
-                <img id="char-icon" style="display: inline-block;max-height: 50px;" src="<?= ACORE_URL_PLG . "web/assets/race/" . $characters[0]->getRace() . ($characters[0]->getGender() == 0 ? "m" : "f") . ".webp"; ?>" />
-                <img id="class-icon" style="display: inline-block;max-height: 50px;" src="<?= ACORE_URL_PLG . "web/assets/class/" . $characters[0]->getClass() . ".webp"; ?>" />
-            <?php  }
-         }
-         else {
-            if ($deletedCharacters && count($deletedCharacters) > 0) { ?>
-                <img id="char-icon" style="display: inline-block;max-height: 50px;" src="<?= ACORE_URL_PLG . "web/assets/race/" . $deletedCharacters[0]->getRace() . ($deletedCharacters[0]->getGender() == 0 ? "m" : "f") . ".webp"; ?>" />
-                <img id="class-icon" style="display: inline-block;max-height: 50px;" src="<?= ACORE_URL_PLG . "web/assets/class/" . $deletedCharacters[0]->getClass() . ".webp"; ?>" />
-            <?php  }
-         }
-        ?>
-        <select id="acore_char_sel" class="acore_char_sel" name="acore_char_sel">
+        <?php self::enqueueIconSelect(); ?>
+        <select id="acore_char_sel" class="acore_char_sel" name="acore_char_sel" data-icon-select>
             <?php
 
             if (!$deleted) {
@@ -68,7 +55,7 @@ class FieldElements {
                         $bannedChars[] = $value->getName();
                         continue;
                     }
-                    echo '<option value="' . $value->getGuid() . '" data-charicon="' . $value->getCharIconUrl() . '" data-classicon="' . $value->getClassIconUrl() . '">' . $value->getName() . '</option>';
+                    echo '<option value="' . $value->getGuid() . '" data-icons="' . self::charIcons($value) . '">' . $value->getName() . '</option>';
                 endforeach;
                 // Lets the 3D viewer show the product alone; adding to the cart refuses guid 0, so buying still needs a character.
                 if (ModelViewer::usesCharacterSelect()) {
@@ -81,7 +68,7 @@ class FieldElements {
                     if ($deletedDate !== '') {
                         $deletedLabel .= ' (' . $deletedDate . ')';
                     }
-                    echo '<option value="' . $value->getGuid() . '" data-charicon="' . $value->getCharIconUrl() . '" data-classicon="' . $value->getClassIconUrl() . '">' . $deletedLabel . '</option>';
+                    echo '<option value="' . $value->getGuid() . '" data-icons="' . self::charIcons($value) . '">' . $deletedLabel . '</option>';
                 endforeach;
             }
 
@@ -89,26 +76,31 @@ class FieldElements {
         </select>
         <br>
         <br>
-        <script>
-            function setIcon() {
-                const charicon = document.getElementById("char-icon");
-                const classicon = document.getElementById("class-icon");
-                const selected = document.querySelector("#acore_char_sel").selectedOptions[0];
-                const hasIcons = Boolean(selected && selected.dataset.charicon);
-                charicon.style.visibility = hasIcons ? "visible" : "hidden";
-                classicon.style.visibility = hasIcons ? "visible" : "hidden";
-                if (hasIcons) {
-                    charicon.src = selected.dataset.charicon;
-                    classicon.src = selected.dataset.classicon;
-                }
-                return false;
-            }
-            document.getElementById("acore_char_sel").addEventListener("change", setIcon);
-        </script>
         <?php
         if ($bannedChars) {
             echo "Some characters in your account are banned: <br>";
             echo implode(",", $bannedChars) . "<br>";
+        }
+    }
+
+    /** Race and class icons of a character, for the data-icons attribute of its option. */
+    private static function charIcons($character): string {
+        return esc_attr($character->getCharIconUrl() . ' ' . $character->getClassIconUrl());
+    }
+
+    /**
+     * Loads web/assets/icon-select, which shows the icons of selects with a data-icon-select
+     * attribute. Scripts go in the footer, so they run before the 3D viewer's module.
+     */
+    public static function enqueueIconSelect(): void {
+        foreach (['style' => 'icon-select.css', 'script' => 'icon-select.js'] as $type => $file) {
+            $path = 'web/assets/icon-select/' . $file;
+            $version = @filemtime(ACORE_PATH_PLG . $path) ?: null;
+            if ($type === 'style') {
+                wp_enqueue_style('acore-icon-select', ACORE_URL_PLG . $path, [], $version);
+            } else {
+                wp_enqueue_script('acore-icon-select', ACORE_URL_PLG . $path, [], $version, true);
+            }
         }
     }
 

@@ -95,6 +95,8 @@ It currently supports:
 
 Logged-in players see the product on the character picked in the "Select the character" list, wearing that character's current gear (transmog included). Mounts are shown with the character riding them. The same list also has **No character (preview only)**, which shows the product alone: head, shoulder and weapon models by themselves, pets and mounts as the creature, any other item on a standard character with a race and gender switcher. To buy, the player still has to pick one of their characters. Deleted and banned characters are not listed. Pets, smartstone products and items with a forced NPC display id that are not mounts always show the creature alone, whatever character is selected.
 
+Below a character, **Hide helmet**, **Hide cloak** and **Hide tabard** checkboxes appear for the pieces it wears, the product's own included, and take that piece off the model.
+
 The optional **Race** and **Gender** settings choose the standard character shown when no character is selected (Random picks one on each page load). **Force NPC displayid** and **Force item displayid** replace the model found for the item.
 
 The models and the viewer script come from `https://wowgaming.altervista.org/modelviewer/`, a mirror of the Wowhead (ZamImg) model viewer data. The models are Blizzard's. To use another mirror with the same layout, change the base URL with the `acore_3d_viewer_base_url` filter.

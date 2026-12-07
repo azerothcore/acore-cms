@@ -101,6 +101,9 @@ class ModelViewer {
                 'gender' => __('Gender', 'acore-wp-plugin'),
                 'male' => __('Male', 'acore-wp-plugin'),
                 'female' => __('Female', 'acore-wp-plugin'),
+                'hideHelmet' => __('Hide helmet', 'acore-wp-plugin'),
+                'hideCloak' => __('Hide cloak', 'acore-wp-plugin'),
+                'hideTabard' => __('Hide tabard', 'acore-wp-plugin'),
                 'loading' => __('Loading 3D model...', 'acore-wp-plugin'),
                 'unavailable' => __('3D preview not available for this product.', 'acore-wp-plugin'),
                 'previewOnly' => __('Preview only: select one of your characters to buy it.', 'acore-wp-plugin'),
@@ -114,14 +117,22 @@ class ModelViewer {
             ],
         ];
 
+        FieldElements::enqueueIconSelect();
         $json = wp_json_encode($config, JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT);
         ?>
         <script type="application/json" id="acore-3d-viewer-config"><?= $json ?></script>
         <script>window.$ = window.$ || window.jQuery;</script>
         <script src="<?= esc_url(self::baseUrl() . 'scripts/viewer.min.js') ?>"></script>
-        <link rel="stylesheet" href="<?= esc_url(ACORE_URL_PLG . 'web/assets/model-viewer/model-viewer.css') ?>">
-        <script type="module" src="<?= esc_url(ACORE_URL_PLG . 'web/assets/model-viewer/model-viewer.js') ?>"></script>
+        <link rel="stylesheet" href="<?= esc_url(self::assetUrl('model-viewer.css')) ?>">
+        <script type="module" src="<?= esc_url(self::assetUrl('model-viewer.js')) ?>"></script>
         <?php
+    }
+
+    /** URL of a viewer asset, versioned by its modification time so browsers fetch it again after an update. */
+    private static function assetUrl(string $file): string {
+        $path = 'web/assets/model-viewer/' . $file;
+        $version = @filemtime(ACORE_PATH_PLG . $path);
+        return ACORE_URL_PLG . $path . ($version ? '?ver=' . $version : '');
     }
 
     /**
