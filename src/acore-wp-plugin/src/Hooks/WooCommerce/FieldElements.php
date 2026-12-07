@@ -141,6 +141,11 @@ class FieldElements {
                 function start() {
                     update();
                     if (giftAllowed) {
+                        // the gift field clears a recipient the browser restored on reload in its own jQuery ready
+                        // handler, which runs after this one: check again once it has
+                        if (window.jQuery) {
+                            jQuery(() => setTimeout(update, 0));
+                        }
                         form.addEventListener("input", update);
                         // the gift toggle and a variation change clear the recipient without an input event
                         form.addEventListener("click", () => setTimeout(update, 0));
