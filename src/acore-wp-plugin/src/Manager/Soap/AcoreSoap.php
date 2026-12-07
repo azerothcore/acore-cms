@@ -8,6 +8,8 @@ class AcoreSoap
 
     private $params = null;
 
+    private $lastError = null;
+
     public function configure($params)
     {
         $this->params = $params;
@@ -18,8 +20,24 @@ class AcoreSoap
         return $this->params != null;
     }
 
-    public function executeCommand($command, $logCommand = false, $orderId = null)
+    /**
+     * The exception the last executeCommand() call caught and returned as its message, or null if the server
+     * replied normally. Lets callers tell a server reply from a transport or SOAP fault.
+     *
+     * @return \Exception|null
+     */
+    public function getLastError()
     {
+        return $this->lastError;
+    }
+
+    /**
+     * $isSuccess (optional): function ($reply) telling whether the command's reply means it worked, for the SOAP log's
+     * success column. Without it any reply counts as a success; a SOAP error is always a failure.
+     */
+    public function executeCommand($command, $logCommand = false, $orderId = null, ?callable $isSuccess = null)
+    {
+        $this->lastError = null;
         if (!$this->params) {
             throw new \Exception("Soap service is not configured, please use configure() function before!");
         }
@@ -48,13 +66,8 @@ class AcoreSoap
 
         try {
             $result = $soap->executeCommand(new \SoapParam($command, 'command'));
-            if ($logCommand) {
-                $wpdb->query(
-                    $wpdb->prepare($query, [$command, 1, $result])
-                );
-            }
-            return $result;
         } catch (\Exception $e) {
+            $this->lastError = $e;
             if ($logCommand) {
                 $wpdb->query(
                     $wpdb->prepare($query, [$command, 0, $e->getMessage()])
@@ -62,5 +75,18 @@ class AcoreSoap
             }
             return $e->getMessage();
         }
+
+        if ($logCommand) {
+            // the command already ran: a throwing classifier only marks the log row as failed, the reply is kept
+            try {
+                $success = $isSuccess === null || $isSuccess($result);
+            } catch (\Throwable $e) {
+                $success = false;
+            }
+            $wpdb->query(
+                $wpdb->prepare($query, [$command, $success ? 1 : 0, $result])
+            );
+        }
+        return $result;
     }
 }

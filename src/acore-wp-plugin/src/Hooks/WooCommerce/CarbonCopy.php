@@ -76,15 +76,83 @@ class CarbonCopy extends \ACore\Lib\WpClass {
 
             $soap = ACoreServices::I()->getAccountSoap();
 
+            // The buyer comes from the order: payment_complete can run from a payment gateway callback, where the
+            // current WordPress user is not the buyer (or nobody).
+            $accountName = "";
+            $customerId = $order->get_customer_id();
+            if ($customerId) {
+                $buyer = \get_user_by('id', $customerId);
+                if ($buyer) {
+                    $accountName = $buyer->user_login;
+                }
+            }
+
             foreach ($items as $item) {
                 if (isset($item["acore_item_sku"])) {
                     switch ($item["acore_item_sku"]) {
                         case "carboncopy-tickets":
-                            $current_user = wp_get_current_user();
+                            if ($accountName === "") {
+                                $message = sprintf("CarbonCopy tickets NOT added: %d ticket(s), the order has no customer account", $item["qty"]);
+                                $logs->add("acore_log", $message);
+                                $order->add_order_note($message);
+                                break;
+                            }
 
-                            $res = $soap->addCCTickets($current_user->user_login, $item["qty"]);
-                            if ($res instanceof \Exception) {
-                                throw new \Exception("There was an error adding the ticket - " . $res->getMessage());
+                            // the game account must exist: an empty reply must never stand for tickets nobody got
+                            try {
+                                $accountExists = (bool) ACoreServices::I()->getAcoreAccountIdByName($accountName);
+                            } catch (\Exception $e) {
+                                $message = sprintf("CarbonCopy tickets NOT added: %d ticket(s), the game account %s could not be looked up: %s", $item["qty"], $accountName, $e->getMessage());
+                                $logs->add("acore_log", $message);
+                                $order->add_order_note($message);
+                                break;
+                            }
+                            if (!$accountExists) {
+                                $message = sprintf("CarbonCopy tickets NOT added: %d ticket(s), no game account named %s", $item["qty"], $accountName);
+                                $logs->add("acore_log", $message);
+                                $order->add_order_note($message);
+                                break;
+                            }
+
+                            // CCACCOUNTTICKETS replies nothing when the tickets were added; any reply text (amount
+                            // refused, account not found) means they were NOT added. The server also sends that text as
+                            // a sender SOAP fault ("SOAP-ENV:Client") when the command reports failure. Any other fault
+                            // (timeout, connection lost, server shutting down, PHP's own unprefixed "Client" fault for an
+                            // unreadable response) may come after the server already ran the command, so the outcome is
+                            // unknown. A SOAP client that can't even be created throws before
+                            // anything is sent: not added, and the next items still run.
+                            $unknownOutcome = false;
+                            try {
+                                $res = $soap->addCCTickets($accountName, $item["qty"], $order_id);
+                                // false (no answer at all) is not a success either; an empty answer (""/null) is
+                                $reply = $res === false ? "no answer from the server" : trim((string) $res);
+                                $error = $soap->getSoap()->getLastError();
+                                if ($error !== null) {
+                                    $reply = $error->getMessage();
+                                    $unknownOutcome = !($error instanceof \SoapFault && preg_match('/:Client$/', (string) $error->faultcode));
+                                }
+                            } catch (\Exception $e) {
+                                $reply = $e->getMessage();
+                            }
+                            if ($unknownOutcome) {
+                                $message = sprintf(
+                                    "CarbonCopy tickets UNKNOWN: %d ticket(s) for account %s - the SOAP call failed (%s), the server may have added them. Check the account's tickets before adding any by hand",
+                                    $item["qty"],
+                                    $accountName,
+                                    $reply
+                                );
+                                $logs->add("acore_log", $message);
+                                $order->add_order_note($message);
+                            } elseif ($reply !== "") {
+                                $message = sprintf(
+                                    "CarbonCopy tickets NOT added: %d ticket(s) for account %s - server replied: %s",
+                                    $item["qty"],
+                                    $accountName,
+                                    $reply
+                                );
+                                $logs->add("acore_log", $message);
+                                // visible on the order, so an admin can add the tickets by hand
+                                $order->add_order_note($message);
                             }
                             break;
                     }
