@@ -99,9 +99,16 @@ function buildUi() {
   race.value = String(config.defaults.race);
   gender.value = String(config.defaults.gender);
   // Like Keira3: race icons follow the selected gender, gender icons the selected race.
-  // web/assets/icon-select/icon-select.js, loaded before this module
-  const raceMenu = window.acoreIconSelect.enhance(race, (option) => [raceIcon(option.value, gender.value)]);
-  const genderMenu = window.acoreIconSelect.enhance(gender, (option) => [raceIcon(race.value, option.value)]);
+  // web/assets/icon-select/icon-select.js, loaded before this module. JS-delay or optimisation
+  // plugins can defer or drop it: fall back to the native selects so the viewer still renders.
+  const iconSelect = window.acoreIconSelect;
+  const plainMenu = { refresh() {} };
+  const raceMenu = iconSelect
+    ? iconSelect.enhance(race, (option) => [raceIcon(option.value, gender.value)])
+    : plainMenu;
+  const genderMenu = iconSelect
+    ? iconSelect.enhance(gender, (option) => [raceIcon(race.value, option.value)])
+    : plainMenu;
   race.addEventListener("change", () => {
     genderMenu.refresh();
     render();
