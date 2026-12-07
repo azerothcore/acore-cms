@@ -329,8 +329,8 @@ function destroyViewer() {
 
 function safeDestroy(instance) {
   try {
-    // destroy() only detaches the canvas: free its WebGL context now, or after a few rebuilds the
-    // browser hits its context limit ("Too many active WebGL contexts")
+    // destroy() only detaches the canvas, so free its WebGL context now. The Zam viewer also
+    // leaks one probe context per construction (init's WebGL check); the browser drops the oldest.
     const canvas = instance?.renderer?.canvas?.[0];
     canvas?.getContext("webgl")?.getExtension("WEBGL_lose_context")?.loseContext();
     instance?.destroy();
