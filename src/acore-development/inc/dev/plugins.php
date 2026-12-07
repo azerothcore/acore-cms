@@ -70,8 +70,8 @@ function acore_theme_load_plugin_admin()
 
 /**
  * The wp-admin media functions some plugins call when they're activated: myCred 4.0.5 uploads its default point image
- * with wp_generate_attachment_metadata(), which WordPress only loads in wp-admin. Without them, activating it from
- * WP-CLI or a front-end request is a fatal error.
+ * with wp_generate_attachment_metadata(), which WordPress only loads in wp-admin and WP-CLI. Without them, activating it
+ * from a front-end request (the first one after switching to this theme) is a fatal error.
  */
 function acore_theme_load_activation_admin()
 {
