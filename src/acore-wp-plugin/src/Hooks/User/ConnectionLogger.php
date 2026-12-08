@@ -197,7 +197,14 @@ function acore_geoip_known_country($ip) {
 
 // Each provider has its own cooldown, so switching provider is not held up by the other's.
 function acore_geoip_blocked_key(): string {
-    return acore_geoip_provider() === 'internetdata' ? 'acore_geoip_blocked_internetdata' : 'acore_geoip_blocked';
+    switch (acore_geoip_provider()) {
+        case 'internetdata':
+            return 'acore_geoip_blocked_internetdata';
+        case 'ip2location':
+            return 'acore_geoip_blocked_ip2location';
+        default:
+            return 'acore_geoip_blocked';
+    }
 }
 
 function acore_geoip_is_blocked(): bool {
@@ -213,9 +220,10 @@ function acore_geoip_note_headers($response): void {
     }
 }
 
-// "ip-api" unless the setting names InternetData.
+// "ip-api" unless the setting names InternetData or IP2Location.io.
 function acore_geoip_provider(): string {
-    return get_option('acore_geoip_provider', 'ip-api') === 'internetdata' ? 'internetdata' : 'ip-api';
+    $provider = get_option('acore_geoip_provider', 'ip-api');
+    return in_array($provider, ['internetdata', 'ip2location'], true) ? $provider : 'ip-api';
 }
 
 // InternetData answers a burst with 429 and Retry-After; a key's used-up quota is a 429 without
@@ -271,6 +279,49 @@ function acore_geoip_internetdata_country($ip): ?string {
     return '';
 }
 
+// IP2Location.io answers 429 once the daily (no key) or monthly (key) quota is used up, so
+// lookups pause until the next UTC day and try again.
+function acore_geoip_ip2location_note_limit($response): void {
+    if ((int) wp_remote_retrieve_response_code($response) !== 429) {
+        return;
+    }
+    set_transient('acore_geoip_blocked_ip2location', 1, DAY_IN_SECONDS - (time() % DAY_IN_SECONDS));
+}
+
+// One IP2Location.io lookup. Returns the ISO country code, '' when it answered with no country
+// (reserved and documentation ranges come back with null fields), or null when the request
+// failed (error, invalid key, rate limit or any other status).
+function acore_geoip_ip2location_country($ip): ?string {
+    $headers = ['Accept' => 'application/json'];
+    // The key is optional: without one the API allows 1,000 lookups a day.
+    $key = trim((string) get_option('acore_ip2location_api_key', ''));
+    if ($key !== '') {
+        $headers['Authorization'] = 'Bearer ' . $key;
+    }
+
+    $response = wp_remote_get('https://api.ip2location.io/?ip=' . rawurlencode($ip), [
+        'timeout' => 3,
+        'headers' => $headers,
+    ]);
+    if (is_wp_error($response)) {
+        return null;
+    }
+    acore_geoip_ip2location_note_limit($response);
+    if ((int) wp_remote_retrieve_response_code($response) !== 200) {
+        return null;
+    }
+
+    $data = json_decode(wp_remote_retrieve_body($response), true);
+    if (!is_array($data) || isset($data['error'])) {
+        return null;
+    }
+    $country = $data['country_code'] ?? null;
+    if (is_string($country) && preg_match('/^[A-Za-z]{2}$/', $country)) {
+        return strtoupper($country);
+    }
+    return '';
+}
+
 function acore_lookup_country($ip) {
     if (!acore_geoip_is_public_ip($ip)) {
         return 'Local';
@@ -292,6 +343,9 @@ function acore_lookup_country($ip) {
         // '' (answered, no country) is stored as is; only a failed request is left for the backfill.
         return acore_geoip_internetdata_country($ip) ?? 'Unknown';
     }
+    if (acore_geoip_provider() === 'ip2location') {
+        return acore_geoip_ip2location_country($ip) ?? 'Unknown';
+    }
 
     $response = wp_remote_get("http://ip-api.com/json/{$ip}?fields=status,countryCode", [
         'timeout' => 3,
@@ -310,7 +364,8 @@ function acore_lookup_country($ip) {
 
 /* GeoIP backfill: resolve Unknown countries in the background, oldest first,
    reusing known IPs and using the batch endpoint, within ip-api's limits.
-   InternetData's batch endpoint needs a paid plan, so it looks the same IPs up one by one. */
+   InternetData's batch endpoint needs a paid plan, so it looks the same IPs up one by one,
+   and so does IP2Location.io, which has no batch endpoint. */
 add_filter('cron_schedules', function ($s) {
     if (!isset($s['acore_5min'])) {
         $s['acore_5min'] = ['interval' => 300, 'display' => 'Every 5 minutes (ACore)'];
@@ -372,6 +427,10 @@ function acore_geoip_backfill() {
         acore_geoip_backfill_internetdata($table, $toQuery);
         return;
     }
+    if (acore_geoip_provider() === 'ip2location') {
+        acore_geoip_backfill_ip2location($table, $toQuery);
+        return;
+    }
 
     $response = wp_remote_post('http://ip-api.com/batch?fields=status,countryCode,query', [
         'timeout' => 5,
@@ -411,6 +470,22 @@ function acore_geoip_backfill_internetdata($table, array $ips): void {
         }
         // An answer with no country is stored as '', which the views show as Unknown, so the
         // address leaves the backfill queue rather than being looked up again every run.
+        $wpdb->query($wpdb->prepare(
+            "UPDATE {$table} SET country = %s WHERE ip_address = %s AND country = 'Unknown'",
+            $country,
+            $ip
+        ));
+    }
+}
+
+function acore_geoip_backfill_ip2location($table, array $ips): void {
+    global $wpdb;
+    foreach ($ips as $ip) {
+        $country = acore_geoip_ip2location_country($ip);
+        if ($country === null) {
+            // Failed or rate limited: leave the rest for the next run.
+            return;
+        }
         $wpdb->query($wpdb->prepare(
             "UPDATE {$table} SET country = %s WHERE ip_address = %s AND country = 'Unknown'",
             $country,

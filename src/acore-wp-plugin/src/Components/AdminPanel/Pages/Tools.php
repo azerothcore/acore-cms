@@ -236,8 +236,9 @@
                                                       class="<?= Opts::I()->acore_security_logging != '1' ? 'acore-days-inactive-disabled' : '' ?>"
                                                       title="<?= Opts::I()->acore_security_logging != '1' ? 'Security Logging must be enabled' : '' ?>">
                                                     <select name="acore_geoip_provider" id="acore_geoip_provider" <?= Opts::I()->acore_security_logging != '1' ? 'disabled' : '' ?>>
-                                                        <option value="ip-api" <?php if (Opts::I()->acore_geoip_provider != 'internetdata') echo 'selected'; ?>>ip-api.com</option>
+                                                        <option value="ip-api" <?php if (!in_array(Opts::I()->acore_geoip_provider, ['internetdata', 'ip2location'], true)) echo 'selected'; ?>>ip-api.com</option>
                                                         <option value="internetdata" <?php if (Opts::I()->acore_geoip_provider == 'internetdata') echo 'selected'; ?>>InternetData</option>
+                                                        <option value="ip2location" <?php if (Opts::I()->acore_geoip_provider == 'ip2location') echo 'selected'; ?>>IP2Location.io</option>
                                                     </select>
                                                 </span>
                                             </td>
@@ -256,6 +257,22 @@
                                                         style="width:100%;max-width:480px;font-family:monospace;">
                                                 </span>
                                                 <p class="description">When InternetData is the provider, login IPs are sent to it: see its <a href="https://internetdata.io/terms" target="_blank" rel="noopener">terms</a> and <a href="https://internetdata.io/privacy" target="_blank" rel="noopener">privacy policy</a>.</p>
+                                            </td>
+                                        </tr>
+                                        <tr>
+                                            <th><label class="acore-help-label" title="Optional, and only used when the provider is IP2Location.io. It works without a key for up to 1,000 lookups a day; a free key raises that to 50,000 a month. When set, it is sent as a Bearer token.">IP2Location.io API Key</label></th>
+                                            <td>
+                                                <span id="acore-ip2location-key-wrap"
+                                                      class="<?= Opts::I()->acore_security_logging != '1' ? 'acore-days-inactive-disabled' : '' ?>"
+                                                      title="<?= Opts::I()->acore_security_logging != '1' ? 'Security Logging must be enabled' : '' ?>">
+                                                    <input type="password" name="acore_ip2location_api_key" id="acore_ip2location_api_key"
+                                                        value="<?= esc_attr(Opts::I()->acore_ip2location_api_key) ?>"
+                                                        autocomplete="new-password" spellcheck="false"
+                                                        placeholder="optional"
+                                                        <?= Opts::I()->acore_security_logging != '1' ? 'disabled' : '' ?>
+                                                        style="width:100%;max-width:480px;font-family:monospace;">
+                                                </span>
+                                                <p class="description">When IP2Location.io is the provider, login IPs are sent to it: see its <a href="https://www.ip2location.io/terms-of-service" target="_blank" rel="noopener">terms</a> and <a href="https://www.ip2location.io/privacy-policy" target="_blank" rel="noopener">privacy policy</a>. A free key is available at <a href="https://www.ip2location.io/sign-up" target="_blank" rel="noopener">ip2location.io</a>.</p>
                                             </td>
                                         </tr>
                                         <tr>
@@ -1336,10 +1353,10 @@
     /* GeoIP depends on Security Logging being enabled */
     $('#acore_security_logging').on('change', function(){
         var on = $(this).val() === '1';
-        $('#acore-geoip-wrap, #acore-geoip-provider-wrap, #acore-internetdata-key-wrap')
+        $('#acore-geoip-wrap, #acore-geoip-provider-wrap, #acore-internetdata-key-wrap, #acore-ip2location-key-wrap')
              .toggleClass('acore-days-inactive-disabled', !on)
              .attr('title', on ? '' : 'Security Logging must be enabled');
-        $('#acore_geoip_lookup, #acore_geoip_provider, #acore_internetdata_api_key').prop('disabled', !on);
+        $('#acore_geoip_lookup, #acore_geoip_provider, #acore_internetdata_api_key, #acore_ip2location_api_key').prop('disabled', !on);
     });
 
     /* ── 2FA helpers ──────────────────────────────────────────────────── */
