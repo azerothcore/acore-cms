@@ -194,7 +194,7 @@ class FieldElements {
                 .acore-char-picker .acore-char-picker-btn:focus,
                 .acore-char-picker .acore-char-picker-btn:active { display: flex; align-items: center; gap: 8px; width: 100%; min-height: 44px;
                     padding: 6px 10px; margin: 0; background: transparent; color: inherit; font: inherit; text-align: left; cursor: pointer;
-                    border: 1px solid color-mix(in srgb, currentColor 50%, transparent); border-radius: 3px; box-shadow: none;
+                    border: 1px solid rgba(128, 128, 128, 0.6); border: 1px solid color-mix(in srgb, currentColor 50%, transparent); border-radius: 3px; box-shadow: none;
                     text-transform: none; letter-spacing: normal; }
                 .acore-char-picker .acore-char-picker-btn:hover { border-color: currentColor; }
                 .acore-char-picker .acore-char-picker-btn:focus-visible { outline: 2px solid currentColor; outline-offset: 1px; }
@@ -204,14 +204,19 @@ class FieldElements {
                 /* The open list covers page content, so it gets the page's background (set by the script), slightly see-through. */
                 .acore-char-picker-list { position: absolute; z-index: 100; left: 0; right: 0; top: calc(100% + 2px); margin: 0; padding: 4px;
                     list-style: none; max-height: 340px; overflow-y: auto; color: inherit;
+                    background-color: var(--acore-char-picker-backdrop, Canvas);
                     background-color: color-mix(in srgb, var(--acore-char-picker-backdrop, Canvas) 85%, transparent);
                     -webkit-backdrop-filter: blur(6px); backdrop-filter: blur(6px);
-                    border: 1px solid color-mix(in srgb, currentColor 50%, transparent); border-radius: 3px; box-shadow: var(--acore-shadow, 0 6px 20px rgba(0, 0, 0, 0.25)); }
+                    border: 1px solid rgba(128, 128, 128, 0.6); border: 1px solid color-mix(in srgb, currentColor 50%, transparent);
+                    border-radius: 3px; box-shadow: var(--acore-shadow, 0 6px 20px rgba(0, 0, 0, 0.25)); }
                 .acore-char-picker-list[hidden] { display: none; }
                 .acore-char-picker-list li { margin: 0 0 4px; padding: 4px 8px; border-radius: 3px; cursor: pointer; list-style: none; }
                 .acore-char-picker-list li:last-child { margin-bottom: 0; }
-                .acore-char-picker-list li[aria-selected="true"] { background: color-mix(in srgb, currentColor 10%, transparent); }
-                .acore-char-picker-list li:hover, .acore-char-picker-list li:focus { background: color-mix(in srgb, currentColor 15%, transparent); outline: none; }
+                /* the selected row stays darker than the hovered / focused one; the fallbacks are for browsers without color-mix() */
+                .acore-char-picker-list li:hover, .acore-char-picker-list li:focus { background: rgba(128, 128, 128, 0.15);
+                    background: color-mix(in srgb, currentColor 10%, transparent); outline: none; }
+                .acore-char-picker-list li[aria-selected="true"] { background: rgba(128, 128, 128, 0.3);
+                    background: color-mix(in srgb, currentColor 22%, transparent); }
                 .acore-char-picker-list li:focus-visible { outline: 2px solid currentColor; outline-offset: 1px; }
                 .acore-char-picker-list li[aria-disabled="true"] { opacity: 0.45; cursor: not-allowed; }
                 .acore-char-picker-item { display: flex; align-items: center; gap: 8px; min-width: 0; }
@@ -279,15 +284,18 @@ class FieldElements {
                         picker.querySelector(".acore-char-picker-current").replaceChildren(copy);
                     }
                 }
-                // the first non-transparent background behind the picker, so the open list matches the page
+                // the first opaque background behind the picker, so the open list matches the page; a see-through one
+                // (e.g. a dark panel over the page) is skipped, it would make the list too transparent. With none (a
+                // background image only), a plain dark or light surface, whichever the text color reads on.
                 function pageBackground() {
                     for (let el = picker.parentElement; el; el = el.parentElement) {
                         const color = getComputedStyle(el).backgroundColor;
-                        if (color && !/^(transparent|rgba\(.*,\s*0\))$/.test(color)) {
+                        if (color && /^rgb\(/.test(color)) {
                             return color;
                         }
                     }
-                    return "Canvas";
+                    const [r, g, b] = (getComputedStyle(picker).color.match(/\d+(\.\d+)?/g) || [0, 0, 0]).map(Number);
+                    return 0.299 * r + 0.587 * g + 0.114 * b > 128 ? "#111" : "#fff";
                 }
                 function open(show) {
                     if (show) {
