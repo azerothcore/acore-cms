@@ -186,22 +186,37 @@ class FieldElements {
             $styled = true;
             ?>
             <style>
+                /* Transparent over the page like the 3D viewer's race / gender selects (web/assets/icon-select), with the
+                   page's own text color. The selectors repeat .acore-char-picker to beat the theme's button styles. */
                 .acore-char-picker { position: relative; display: inline-block; width: 340px; max-width: 100%; }
-                .acore-char-picker-btn { display: flex; align-items: center; gap: 8px; width: 100%; min-height: 44px; padding: 6px 10px; margin: 0;
-                    background: var(--acore-surface, #fff); color: var(--acore-text, #1d2327); font: inherit; text-align: left; cursor: pointer;
-                    border: 1px solid var(--acore-border, #8c8f94); border-radius: 6px; box-shadow: none; text-transform: none; letter-spacing: normal; }
-                .acore-char-picker-btn:hover { background: var(--acore-surface, #fff); color: var(--acore-text, #1d2327); border-color: var(--acore-accent, #2271b1); }
-                .acore-char-picker-btn:focus-visible { outline: 2px solid var(--acore-accent, #2271b1); outline-offset: 1px; }
+                .acore-char-picker .acore-char-picker-btn,
+                .acore-char-picker .acore-char-picker-btn:hover,
+                .acore-char-picker .acore-char-picker-btn:focus,
+                .acore-char-picker .acore-char-picker-btn:active { display: flex; align-items: center; gap: 8px; width: 100%; min-height: 44px;
+                    padding: 6px 10px; margin: 0; background: transparent; color: inherit; font: inherit; text-align: left; cursor: pointer;
+                    border: 1px solid rgba(128, 128, 128, 0.6); border: 1px solid color-mix(in srgb, currentColor 50%, transparent); border-radius: 3px; box-shadow: none;
+                    text-transform: none; letter-spacing: normal; }
+                .acore-char-picker .acore-char-picker-btn:hover { border-color: currentColor; }
+                .acore-char-picker .acore-char-picker-btn:focus-visible { outline: 2px solid currentColor; outline-offset: 1px; }
                 .acore-char-picker-current { display: block; flex: 1; min-width: 0; }
-                .acore-char-picker-caret { flex: none; opacity: 0.7; }
-                .acore-char-picker-list { position: absolute; z-index: 100; left: 0; right: 0; top: calc(100% + 4px); margin: 0; padding: 4px;
-                    list-style: none; max-height: 340px; overflow-y: auto; background: var(--acore-surface, #fff); color: var(--acore-text, #1d2327);
-                    border: 1px solid var(--acore-border, #8c8f94); border-radius: 6px; box-shadow: var(--acore-shadow, 0 6px 20px rgba(0, 0, 0, 0.25)); }
+                .acore-char-picker-caret { flex: none; width: 0; height: 0; margin-left: 0.25em; align-self: center;
+                    border: 0.3em solid transparent; border-bottom: 0; border-top-color: currentColor; }
+                /* The open list covers page content, so it gets the page's background, slightly see-through (set by the script). */
+                .acore-char-picker-list { position: absolute; z-index: 100; left: 0; right: 0; top: calc(100% + 2px); margin: 0; padding: 4px;
+                    list-style: none; max-height: 340px; overflow-y: auto; color: inherit;
+                    background-color: var(--acore-char-picker-backdrop, rgba(128, 128, 128, 0.85));
+                    -webkit-backdrop-filter: blur(6px); backdrop-filter: blur(6px);
+                    border: 1px solid rgba(128, 128, 128, 0.6); border: 1px solid color-mix(in srgb, currentColor 50%, transparent);
+                    border-radius: 3px; box-shadow: var(--acore-shadow, 0 6px 20px rgba(0, 0, 0, 0.25)); }
                 .acore-char-picker-list[hidden] { display: none; }
-                .acore-char-picker-list li { margin: 0 0 4px; padding: 4px 8px; border-radius: 4px; cursor: pointer; list-style: none; }
+                .acore-char-picker-list li { margin: 0 0 4px; padding: 4px 8px; border-radius: 3px; cursor: pointer; list-style: none; }
                 .acore-char-picker-list li:last-child { margin-bottom: 0; }
-                .acore-char-picker-list li:hover, .acore-char-picker-list li:focus { background: var(--acore-hover, rgba(0, 0, 0, 0.06)); outline: none; }
-                .acore-char-picker-list li[aria-selected="true"] { background: var(--acore-accent-soft, rgba(34, 113, 177, 0.12)); }
+                /* the selected row stays darker than the hovered / focused one; the fallbacks are for browsers without color-mix() */
+                .acore-char-picker-list li:hover, .acore-char-picker-list li:focus { background: rgba(128, 128, 128, 0.15);
+                    background: color-mix(in srgb, currentColor 10%, transparent); outline: none; }
+                .acore-char-picker-list li[aria-selected="true"] { background: rgba(128, 128, 128, 0.3);
+                    background: color-mix(in srgb, currentColor 22%, transparent); }
+                .acore-char-picker-list li:focus-visible { outline: 2px solid currentColor; outline-offset: 1px; }
                 .acore-char-picker-list li[aria-disabled="true"] { opacity: 0.45; cursor: not-allowed; }
                 .acore-char-picker-item { display: flex; align-items: center; gap: 8px; min-width: 0; }
                 .acore-char-picker-name { font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
@@ -230,7 +245,7 @@ class FieldElements {
                     }
                     ?>
                 </span>
-                <span class="acore-char-picker-caret" aria-hidden="true">&#9662;</span>
+                <span class="acore-char-picker-caret" aria-hidden="true"></span>
             </button>
             <ul class="acore-char-picker-list" role="listbox" aria-labelledby="acore_char_sel_label" hidden>
                 <?php foreach ($options as [$character, $label, $isBlocked]) {
@@ -268,7 +283,46 @@ class FieldElements {
                         picker.querySelector(".acore-char-picker-current").replaceChildren(copy);
                     }
                 }
+                const probe = document.createElement("canvas").getContext("2d", { willReadFrequently: true });
+                // any CSS color (rgb, hsl, oklch, ...) as [r, g, b, a], 0-255
+                function rgba(color) {
+                    probe.clearRect(0, 0, 1, 1);
+                    probe.fillStyle = "#000";
+                    probe.fillStyle = color;
+                    probe.fillRect(0, 0, 1, 1);
+                    return Array.from(probe.getImageData(0, 0, 1, 1).data);
+                }
+                const luma = ([r, g, b]) => 0.299 * r + 0.587 * g + 0.114 * b;
+                // The open list's background: the first opaque background behind the picker, so it matches the page.
+                // See-through ones (a dark panel over the page) are skipped, they'd make the list too transparent. If
+                // that color doesn't contrast with the text (a dark panel over a white body) or there's none (a
+                // background image only), a plain dark or light surface, whichever the text reads on. null when the
+                // browser blocks canvas reads (Tor, resistFingerprinting): the CSS grey fallback is used.
+                function listBackground() {
+                    // Brave changes the read a little, which is fine
+                    if (luma(rgba("#000")) > 8) {
+                        return null;
+                    }
+                    const text = luma(rgba(getComputedStyle(picker).color));
+                    let surface = text > 128 ? [17, 17, 17] : [255, 255, 255];
+                    for (let el = picker.parentElement; el; el = el.parentElement) {
+                        const color = rgba(getComputedStyle(el).backgroundColor);
+                        if (color[3] === 255) {
+                            if (Math.abs(luma(color) - text) >= 100) {
+                                surface = color;
+                            }
+                            break;
+                        }
+                    }
+                    return `rgba(${surface[0]}, ${surface[1]}, ${surface[2]}, 0.85)`;
+                }
                 function open(show) {
+                    if (show) {
+                        const background = listBackground();
+                        if (background) {
+                            list.style.setProperty("--acore-char-picker-backdrop", background);
+                        }
+                    }
                     list.hidden = !show;
                     button.setAttribute("aria-expanded", show ? "true" : "false");
                     if (show) {
