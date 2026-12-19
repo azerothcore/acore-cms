@@ -119,9 +119,10 @@ class FieldElements {
      */
     private static function disableAddToCart(bool $giftAllowed = false): void {
         ?>
+        <?php // no data-cfasync: this uses jQuery, which Cloudflare Rocket Loader defers as well ?>
         <script>
             (function (script) {
-                const form = script.closest("form.cart") || document.querySelector("form.cart");
+                const form = (script && script.closest("form.cart")) || document.querySelector("form.cart");
                 if (!form) {
                     return;
                 }
@@ -210,7 +211,7 @@ class FieldElements {
             <?php
         }
         ?>
-        <div class="acore-char-picker">
+        <div class="acore-char-picker" id="acore_char_picker">
             <button type="button" class="acore-char-picker-btn" aria-haspopup="listbox" aria-expanded="false" aria-labelledby="acore_char_sel_label">
                 <span class="acore-char-picker-current">
                     <?php
@@ -245,11 +246,12 @@ class FieldElements {
                 } ?>
             </ul>
         </div>
-        <script>
+        <?php // data-cfasync: Cloudflare Rocket Loader would otherwise defer this script, it needs no other script ?>
+        <script data-cfasync="false">
             (function () {
                 const select = document.getElementById("acore_char_sel");
-                const picker = document.currentScript && document.currentScript.previousElementSibling;
-                if (!select || !picker || !picker.classList.contains("acore-char-picker")) {
+                const picker = document.getElementById("acore_char_picker");
+                if (!select || !picker) {
                     return;
                 }
                 const button = picker.querySelector(".acore-char-picker-btn");
@@ -339,13 +341,31 @@ class FieldElements {
         return $html . '</span>';
     }
 
+    /**
+     * Dark see-through background of the product page's info boxes (races table, "Not possible for:", "Included:"), so
+     * they stay readable over the theme's background image. A theme that defines --acore-surface / --acore-text (the
+     * ACore Development theme, light and dark) gets its own colors instead. The text color is set too: a light theme's
+     * dark text would be unreadable on the dark background.
+     */
+    public static function panelBackground(): void {
+        static $styled = false;
+        if ($styled) {
+            return;
+        }
+        $styled = true;
+        echo '<style>
+            .acore-service-includes, .acore-char-blocked, .acore-char-races { background-color: var(--acore-surface, rgba(0, 0, 0, .7)); color: var(--acore-text, #fff); }
+        </style>';
+    }
+
     public static function blockedCharacterRows($characters, array $reasons): void {
+        self::panelBackground();
         static $styled = false;
         if (!$styled) {
             $styled = true;
             echo '<style>
                 .acore-char-blocked { margin: 0.75em 0 1.25em; padding: 12px 16px; max-width: 760px; border: 1px solid rgba(255, 121, 97, 0.3);
-                    border-left: 4px solid #ff7961; border-radius: 6px; background: rgba(255, 121, 97, 0.07); }
+                    border-left: 4px solid #ff7961; border-radius: 6px; }
                 .acore-char-blocked-title { margin: 0 0 10px; font-weight: 600; color: #ff7961; }
                 .acore-char-blocked-grid { display: grid; grid-template-columns: auto auto 1fr; column-gap: 12px; row-gap: 10px; align-items: center; }
                 .acore-char-blocked-row { display: contents; }
@@ -385,13 +405,14 @@ class FieldElements {
         if (empty($notes)) {
             return;
         }
-        $style = 'margin: 0.75em 0; padding: 8px 12px; border-left: 4px solid #5865f2; border-radius: 4px; background: rgba(88, 101, 242, 0.1);';
+        self::panelBackground();
+        $style = 'margin: 0.75em 0; padding: 8px 12px; border-left: 4px solid #5865f2; border-radius: 4px;';
         foreach ($notes as $noteSku => $text) {
             echo '<div class="acore-service-includes" data-sku="' . esc_attr($noteSku) . '" style="' . $style . '"' . ($isVariable ? ' hidden' : '') . '>'
                 . '<strong>' . esc_html__('Included:', 'acore-wp-plugin') . '</strong> ' . $text . '</div>';
         }
         ?>
-        <div class="acore-includes-modal" hidden role="dialog" aria-modal="true" aria-labelledby="acore-includes-modal-title"
+        <div class="acore-includes-modal" id="acore-includes-modal" hidden role="dialog" aria-modal="true" aria-labelledby="acore-includes-modal-title"
              style="position: fixed; inset: 0; z-index: 100000; display: none; align-items: center; justify-content: center; padding: 16px; background: rgba(0, 0, 0, 0.6);">
             <div style="width: 100%; max-width: 440px; padding: 20px 22px; border-radius: 10px; border: 1px solid var(--acore-border, #dcdcde);
                         background: var(--acore-surface, #fff); color: var(--acore-text, #1d2327); box-shadow: 0 12px 40px rgba(0, 0, 0, 0.45);">
@@ -403,11 +424,12 @@ class FieldElements {
                 </div>
             </div>
         </div>
+        <?php // no data-cfasync: this uses jQuery, which Cloudflare Rocket Loader defers as well ?>
         <script>
-            (function (script) {
+            (function () {
                 const notes = <?= wp_json_encode($notes) ?>;
-                const modal = script.previousElementSibling;
-                const form = script.closest("form.cart") || document.querySelector("form.cart");
+                const modal = document.getElementById("acore-includes-modal");
+                const form = (modal && modal.closest("form.cart")) || document.querySelector("form.cart");
                 if (!form || !modal) {
                     return;
                 }
@@ -470,7 +492,7 @@ class FieldElements {
                         form.submit();
                     }
                 });
-            })(document.currentScript);
+            })();
         </script>
         <?php
     }
