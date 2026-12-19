@@ -24,6 +24,11 @@ class ModelViewer {
     const ITEM_SUBCLASS_PET = 2;
     const ITEM_SUBCLASS_MOUNT = 5;
 
+    const ITEM_FLAG2_FACTION_HORDE = 0x1;
+    const ITEM_FLAG2_FACTION_ALLIANCE = 0x2;
+    const RACE_MASK_HORDE = 690;      // orc, undead, tauren, troll, blood elf
+    const RACE_MASK_ALLIANCE = 1101;  // human, dwarf, night elf, gnome, draenei
+
     /** True once a viewer driven by the character select was printed on this page. */
     private static $characterPreview = false;
 
@@ -64,7 +69,9 @@ class ModelViewer {
         if ($id !== 0) {
             try {
                 if ($kind === 'itemset') {
-                    $product['itemIds'] = self::getItemsetItems($id);
+                    $items = self::getItemsetItems($id);
+                    $product['itemIds'] = array_keys($items);
+                    $product['raceMasks'] = (object) $items;
                 } else {
                     $product['itemIds'] = [$id];
                     $class = self::getItemClass($id);
@@ -90,6 +97,7 @@ class ModelViewer {
         }
 
         $config = [
+            'viewerScript' => self::baseUrl() . 'scripts/viewer.min.js',
             'contentPath' => self::baseUrl() . 'data/get.php?path=',
             'displayIdApi' => self::baseUrl() . 'data/get-displayid.php',
             'product' => $product,
@@ -121,8 +129,6 @@ class ModelViewer {
         $json = wp_json_encode($config, JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT);
         ?>
         <script type="application/json" id="acore-3d-viewer-config"><?= $json ?></script>
-        <script>window.$ = window.$ || window.jQuery;</script>
-        <script src="<?= esc_url(self::baseUrl() . 'scripts/viewer.min.js') ?>"></script>
         <link rel="stylesheet" href="<?= esc_url(self::assetUrl('model-viewer.css')) ?>">
         <script type="module" src="<?= esc_url(self::assetUrl('model-viewer.js')) ?>"></script>
         <?php
@@ -166,14 +172,30 @@ class ModelViewer {
         return $row ? ['class' => intval($row['class']), 'subclass' => intval($row['subclass'])] : null;
     }
 
+    /**
+     * The items of a set mapped to the races that can use them (-1: any race), so the preview can
+     * pick the Alliance or Horde version of a piece for the character's race. Faction pieces are
+     * marked by AllowableRace or by the faction flags in FlagsExtra.
+     */
     private static function getItemsetItems(int $itemsetId): array {
         $conn = ACoreServices::I()->getWorldEm()->getConnection();
         $rows = $conn->executeQuery(
-            "SELECT `entry` FROM `item_template` WHERE `itemset` = ? ORDER BY `InventoryType`, `entry`",
+            "SELECT `entry`, `AllowableRace`, `FlagsExtra` FROM `item_template` WHERE `itemset` = ? ORDER BY `InventoryType`, `entry`",
             [$itemsetId]
-        )->fetchFirstColumn();
+        )->fetchAllAssociative();
 
-        return array_map('intval', $rows);
+        $items = [];
+        foreach ($rows as $row) {
+            $races = intval($row['AllowableRace']) > 0 ? intval($row['AllowableRace']) : -1;
+            $flags = intval($row['FlagsExtra']);
+            $horde = ($flags & self::ITEM_FLAG2_FACTION_HORDE) !== 0;
+            $alliance = ($flags & self::ITEM_FLAG2_FACTION_ALLIANCE) !== 0;
+            if ($horde !== $alliance) {
+                $races &= $horde ? self::RACE_MASK_HORDE : self::RACE_MASK_ALLIANCE;
+            }
+            $items[intval($row['entry'])] = $races;
+        }
+        return $items;
     }
 
     /**

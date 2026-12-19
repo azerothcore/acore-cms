@@ -9,11 +9,7 @@
  * Character and mount rendering take inspiration from
  * https://github.com/r-o-b-o-t-o/azerothcore-armory (MIT).
  */
-import { generateModels } from "../../libraries/wow-model-viewer/index.js";
-
 const config = JSON.parse(document.getElementById("acore-3d-viewer-config").textContent);
-// The library sets its own default when imported; the server decides the asset host.
-window.CONTENT_PATH = config.contentPath;
 
 const MODEL_TYPE = { WEAPON: 1, HELMET: 2, SHOULDER: 4, NPC: 8 };
 const INVENTORY_TYPE = {
@@ -48,6 +44,7 @@ const SLOT_GROUP = {
 // The viewer's front view is azimuth 3π/2; this turns it by about 45 degrees.
 const MOUNT_CAMERA_AZIMUTH = (3 * Math.PI) / 2 + 0.8;
 const MOUNT_CAMERA_TIMEOUT_MS = 20000;
+const DEPENDENCY_TIMEOUT_MS = 20000;
 
 // Slots the visitor can hide with a checkbox below the viewer, keyed by their viewer slot.
 const HIDEABLE_SLOTS = [
@@ -71,6 +68,8 @@ const hiddenSlots = new Set();
 let shownItems = null;
 const displayCache = new Map();
 const productPromise = resolveProduct();
+// no gallery to draw in: skip loading the viewer
+const libraryPromise = ui ? loadLibrary() : null;
 
 initCharacterSelect();
 render();
@@ -215,9 +214,11 @@ async function render() {
   setStatus(config.i18n.loading);
 
   let model;
+  let generateModels;
   let extraOptions = {};
   let showRaceGender = false;
   try {
+    ({ generateModels } = await libraryPromise);
     const product = await productPromise;
     if (!product) {
       destroyViewer();
@@ -235,15 +236,16 @@ async function render() {
         model = { type: MODEL_TYPE.NPC, id: product.npcDisplayId };
       }
     } else if (character) {
-      model = characterModel(character, wear(await characterItems(character), product.items));
+      model = characterModel(character, wear(await characterItems(character), product.items, character.race));
     } else if (product.items.length === 1 && standaloneType(product.items[0].inventoryType)) {
       const item = product.items[0];
       model = { type: standaloneType(item.inventoryType), id: item.displayId };
     } else {
       showRaceGender = true;
+      const race = Number(ui.race.value);
       model = characterModel(
-        { race: Number(ui.race.value), gender: Number(ui.gender.value), skin: 0, face: 0, hairStyle: 0, hairColor: 0, facialStyle: 0 },
-        wear([], product.items),
+        { race, gender: Number(ui.gender.value), skin: 0, face: 0, hairStyle: 0, hairColor: 0, facialStyle: 0 },
+        wear([], product.items, race),
       );
     }
   } catch (e) {
@@ -393,13 +395,16 @@ function viewerSlot(inventoryType, inOffHand = false) {
 }
 
 /**
- * The product items replace whatever the character wears in the same places. Only the first
- * product item per place is used: a WotLK itemset id covers both its 10 and 25 player versions.
+ * The product items replace whatever the character wears in the same places. Only one product
+ * item per place is used: a WotLK itemset id covers both its 10 and 25 player versions, and some
+ * sets have an Alliance and a Horde version of a piece. Pieces the race can wear come first.
  */
-function wear(baseItems, productItems) {
+function wear(baseItems, productItems, race) {
+  const fits = (item) => item.raceMask < 0 || (item.raceMask & (1 << (race - 1))) !== 0;
+  const ordered = productItems.filter(fits).concat(productItems.filter((item) => !fits(item)));
   const covered = new Set();
   const added = [];
-  for (const item of productItems) {
+  for (const item of ordered) {
     const slot = viewerSlot(item.inventoryType);
     if (covered.has(SLOT_GROUP[slot])) {
       continue;
@@ -441,7 +446,9 @@ async function resolveProduct() {
 
   const found = await Promise.all(product.itemIds.map(lookupItem));
   if (product.kind === "itemset") {
-    const items = found.filter((i) => i && i.entity === "item" && !NOT_SHOWN_TYPES.includes(i.inventoryType));
+    const items = found
+      .map((i, index) => i && { ...i, raceMask: product.raceMasks?.[product.itemIds[index]] ?? -1 })
+      .filter((i) => i && i.entity === "item" && !NOT_SHOWN_TYPES.includes(i.inventoryType));
     return items.length > 0 ? { kind: "items", items } : null;
   }
 
@@ -454,6 +461,50 @@ async function resolveProduct() {
   }
   const displayId = product.itemDisplayId || item.displayId;
   return { kind: "items", items: [{ ...item, displayId }] };
+}
+
+/**
+ * The Zam viewer needs jQuery as soon as it runs, and the library extends ZamModelViewer when
+ * imported. Cloudflare Rocket Loader runs classic scripts such as jQuery only after this module,
+ * so wait for jQuery, then load the viewer and the library.
+ */
+async function loadLibrary() {
+  await waitFor(() => window.jQuery);
+  window.$ = window.$ || window.jQuery;
+  if (!window.ZamModelViewer) {
+    await loadScript(config.viewerScript);
+  }
+  const library = await import("../../libraries/wow-model-viewer/index.js");
+  // the library sets its own default when imported; the server decides the asset host
+  window.CONTENT_PATH = config.contentPath;
+  return library;
+}
+
+function waitFor(test) {
+  return new Promise((resolve, reject) => {
+    const started = Date.now();
+    const check = () => {
+      if (test()) {
+        resolve();
+      } else if (Date.now() - started > DEPENDENCY_TIMEOUT_MS) {
+        reject(new Error("jQuery not loaded"));
+      } else {
+        setTimeout(check, 100);
+      }
+    };
+    check();
+  });
+}
+
+function loadScript(src) {
+  return new Promise((resolve, reject) => {
+    const script = document.createElement("script");
+    script.src = src;
+    script.dataset.cfasync = "false";
+    script.onload = resolve;
+    script.onerror = () => reject(new Error(`could not load ${src}`));
+    document.head.append(script);
+  });
 }
 
 /**
