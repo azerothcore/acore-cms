@@ -343,8 +343,9 @@ class FieldElements {
 
     /**
      * Dark see-through background of the product page's info boxes (races table, "Not possible for:", "Included:"), so
-     * they stay readable over the theme's background image. A theme that defines --acore-surface (the ACore Development
-     * theme, light and dark) gets its own surface color instead.
+     * they stay readable over the theme's background image. A theme that defines --acore-surface / --acore-text (the
+     * ACore Development theme, light and dark) gets its own colors instead. The text color is set too: a light theme's
+     * dark text would be unreadable on the dark background.
      */
     public static function panelBackground(): void {
         static $styled = false;
@@ -353,7 +354,7 @@ class FieldElements {
         }
         $styled = true;
         echo '<style>
-            .acore-service-includes, .acore-char-blocked, .acore-char-races { background-color: var(--acore-surface, rgba(0, 0, 0, .7)); }
+            .acore-service-includes, .acore-char-blocked, .acore-char-races { background-color: var(--acore-surface, rgba(0, 0, 0, .7)); color: var(--acore-text, #fff); }
         </style>';
     }
 
