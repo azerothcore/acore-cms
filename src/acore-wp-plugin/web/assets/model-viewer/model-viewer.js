@@ -68,7 +68,8 @@ const hiddenSlots = new Set();
 let shownItems = null;
 const displayCache = new Map();
 const productPromise = resolveProduct();
-const libraryPromise = loadLibrary();
+// no gallery to draw in: skip loading the viewer
+const libraryPromise = ui ? loadLibrary() : null;
 
 initCharacterSelect();
 render();
@@ -486,7 +487,7 @@ function waitFor(test) {
       if (test()) {
         resolve();
       } else if (Date.now() - started > DEPENDENCY_TIMEOUT_MS) {
-        reject(new Error("3D viewer dependency not loaded"));
+        reject(new Error("jQuery not loaded"));
       } else {
         setTimeout(check, 100);
       }
@@ -501,7 +502,7 @@ function loadScript(src) {
     script.src = src;
     script.dataset.cfasync = "false";
     script.onload = resolve;
-    script.onerror = () => reject(new Error(`3D viewer: could not load ${src}`));
+    script.onerror = () => reject(new Error(`could not load ${src}`));
     document.head.append(script);
   });
 }
