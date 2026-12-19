@@ -201,11 +201,10 @@ class FieldElements {
                 .acore-char-picker-current { display: block; flex: 1; min-width: 0; }
                 .acore-char-picker-caret { flex: none; width: 0; height: 0; margin-left: 0.25em; align-self: center;
                     border: 0.3em solid transparent; border-bottom: 0; border-top-color: currentColor; }
-                /* The open list covers page content, so it gets the page's background (set by the script), slightly see-through. */
+                /* The open list covers page content, so it gets the page's background, slightly see-through (set by the script). */
                 .acore-char-picker-list { position: absolute; z-index: 100; left: 0; right: 0; top: calc(100% + 2px); margin: 0; padding: 4px;
                     list-style: none; max-height: 340px; overflow-y: auto; color: inherit;
-                    background-color: var(--acore-char-picker-backdrop, Canvas);
-                    background-color: color-mix(in srgb, var(--acore-char-picker-backdrop, Canvas) 85%, transparent);
+                    background-color: var(--acore-char-picker-backdrop, rgba(128, 128, 128, 0.85));
                     -webkit-backdrop-filter: blur(6px); backdrop-filter: blur(6px);
                     border: 1px solid rgba(128, 128, 128, 0.6); border: 1px solid color-mix(in srgb, currentColor 50%, transparent);
                     border-radius: 3px; box-shadow: var(--acore-shadow, 0 6px 20px rgba(0, 0, 0, 0.25)); }
@@ -284,22 +283,37 @@ class FieldElements {
                         picker.querySelector(".acore-char-picker-current").replaceChildren(copy);
                     }
                 }
-                // the first opaque background behind the picker, so the open list matches the page; a see-through one
-                // (e.g. a dark panel over the page) is skipped, it would make the list too transparent. With none (a
-                // background image only), a plain dark or light surface, whichever the text color reads on.
-                function pageBackground() {
+                const probe = document.createElement("canvas").getContext("2d", { willReadFrequently: true });
+                // any CSS color (rgb, hsl, oklch, ...) as [r, g, b, a], 0-255
+                function rgba(color) {
+                    probe.clearRect(0, 0, 1, 1);
+                    probe.fillStyle = "#000";
+                    probe.fillStyle = color;
+                    probe.fillRect(0, 0, 1, 1);
+                    return Array.from(probe.getImageData(0, 0, 1, 1).data);
+                }
+                const luma = ([r, g, b]) => 0.299 * r + 0.587 * g + 0.114 * b;
+                // The open list's background: the first opaque background behind the picker, so it matches the page.
+                // See-through ones (a dark panel over the page) are skipped, they'd make the list too transparent. If
+                // that color doesn't contrast with the text (a dark panel over a white body) or there's none (a
+                // background image only), a plain dark or light surface, whichever the text reads on.
+                function listBackground() {
+                    const text = luma(rgba(getComputedStyle(picker).color));
+                    let surface = text > 128 ? [17, 17, 17] : [255, 255, 255];
                     for (let el = picker.parentElement; el; el = el.parentElement) {
-                        const color = getComputedStyle(el).backgroundColor;
-                        if (color && /^rgb\(/.test(color)) {
-                            return color;
+                        const color = rgba(getComputedStyle(el).backgroundColor);
+                        if (color[3] === 255) {
+                            if (Math.abs(luma(color) - text) >= 100) {
+                                surface = color;
+                            }
+                            break;
                         }
                     }
-                    const [r, g, b] = (getComputedStyle(picker).color.match(/\d+(\.\d+)?/g) || [0, 0, 0]).map(Number);
-                    return 0.299 * r + 0.587 * g + 0.114 * b > 128 ? "#111" : "#fff";
+                    return `rgba(${surface[0]}, ${surface[1]}, ${surface[2]}, 0.85)`;
                 }
                 function open(show) {
                     if (show) {
-                        list.style.setProperty("--acore-char-picker-backdrop", pageBackground());
+                        list.style.setProperty("--acore-char-picker-backdrop", listBackground());
                     }
                     list.hidden = !show;
                     button.setAttribute("aria-expanded", show ? "true" : "false");
