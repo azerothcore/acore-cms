@@ -296,8 +296,13 @@ class FieldElements {
                 // The open list's background: the first opaque background behind the picker, so it matches the page.
                 // See-through ones (a dark panel over the page) are skipped, they'd make the list too transparent. If
                 // that color doesn't contrast with the text (a dark panel over a white body) or there's none (a
-                // background image only), a plain dark or light surface, whichever the text reads on.
+                // background image only), a plain dark or light surface, whichever the text reads on. null when the
+                // browser blocks canvas reads (Tor, resistFingerprinting): the CSS grey fallback is used.
                 function listBackground() {
+                    // Brave changes the read a little, which is fine
+                    if (luma(rgba("#000")) > 8) {
+                        return null;
+                    }
                     const text = luma(rgba(getComputedStyle(picker).color));
                     let surface = text > 128 ? [17, 17, 17] : [255, 255, 255];
                     for (let el = picker.parentElement; el; el = el.parentElement) {
@@ -313,7 +318,10 @@ class FieldElements {
                 }
                 function open(show) {
                     if (show) {
-                        list.style.setProperty("--acore-char-picker-backdrop", listBackground());
+                        const background = listBackground();
+                        if (background) {
+                            list.style.setProperty("--acore-char-picker-backdrop", background);
+                        }
                     }
                     list.hidden = !show;
                     button.setAttribute("aria-expanded", show ? "true" : "false");
