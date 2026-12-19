@@ -119,9 +119,10 @@ class FieldElements {
      */
     private static function disableAddToCart(bool $giftAllowed = false): void {
         ?>
+        <?php // no data-cfasync: this uses jQuery, which Cloudflare Rocket Loader defers as well ?>
         <script>
             (function (script) {
-                const form = script.closest("form.cart") || document.querySelector("form.cart");
+                const form = (script && script.closest("form.cart")) || document.querySelector("form.cart");
                 if (!form) {
                     return;
                 }
@@ -210,7 +211,7 @@ class FieldElements {
             <?php
         }
         ?>
-        <div class="acore-char-picker">
+        <div class="acore-char-picker" id="acore_char_picker">
             <button type="button" class="acore-char-picker-btn" aria-haspopup="listbox" aria-expanded="false" aria-labelledby="acore_char_sel_label">
                 <span class="acore-char-picker-current">
                     <?php
@@ -245,11 +246,12 @@ class FieldElements {
                 } ?>
             </ul>
         </div>
-        <script>
+        <?php // data-cfasync: Cloudflare Rocket Loader would otherwise defer this script, it needs no other script ?>
+        <script data-cfasync="false">
             (function () {
                 const select = document.getElementById("acore_char_sel");
-                const picker = document.currentScript && document.currentScript.previousElementSibling;
-                if (!select || !picker || !picker.classList.contains("acore-char-picker")) {
+                const picker = document.getElementById("acore_char_picker");
+                if (!select || !picker) {
                     return;
                 }
                 const button = picker.querySelector(".acore-char-picker-btn");
@@ -391,7 +393,7 @@ class FieldElements {
                 . '<strong>' . esc_html__('Included:', 'acore-wp-plugin') . '</strong> ' . $text . '</div>';
         }
         ?>
-        <div class="acore-includes-modal" hidden role="dialog" aria-modal="true" aria-labelledby="acore-includes-modal-title"
+        <div class="acore-includes-modal" id="acore-includes-modal" hidden role="dialog" aria-modal="true" aria-labelledby="acore-includes-modal-title"
              style="position: fixed; inset: 0; z-index: 100000; display: none; align-items: center; justify-content: center; padding: 16px; background: rgba(0, 0, 0, 0.6);">
             <div style="width: 100%; max-width: 440px; padding: 20px 22px; border-radius: 10px; border: 1px solid var(--acore-border, #dcdcde);
                         background: var(--acore-surface, #fff); color: var(--acore-text, #1d2327); box-shadow: 0 12px 40px rgba(0, 0, 0, 0.45);">
@@ -403,11 +405,12 @@ class FieldElements {
                 </div>
             </div>
         </div>
+        <?php // no data-cfasync: this uses jQuery, which Cloudflare Rocket Loader defers as well ?>
         <script>
-            (function (script) {
+            (function () {
                 const notes = <?= wp_json_encode($notes) ?>;
-                const modal = script.previousElementSibling;
-                const form = script.closest("form.cart") || document.querySelector("form.cart");
+                const modal = document.getElementById("acore-includes-modal");
+                const form = (modal && modal.closest("form.cart")) || document.querySelector("form.cart");
                 if (!form || !modal) {
                     return;
                 }
@@ -470,7 +473,7 @@ class FieldElements {
                         form.submit();
                     }
                 });
-            })(document.currentScript);
+            })();
         </script>
         <?php
     }
