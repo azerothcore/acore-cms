@@ -198,6 +198,7 @@ class CharChange extends \ACore\Lib\WpClass {
     }
 
     private static function availabilityTable(array $races, array $rows, int $nameChars): void {
+        FieldElements::panelBackground();
         $nameChars += 2; // bold text is a little wider than ch
         $cell = 'padding: 4px 6px; text-align: center; vertical-align: middle; overflow: hidden;';
         // fixed layout: name column = two bordered icons + the longest name, each race column 72px

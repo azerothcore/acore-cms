@@ -341,13 +341,30 @@ class FieldElements {
         return $html . '</span>';
     }
 
+    /**
+     * Dark see-through background of the product page's info boxes (races table, "Not possible for:", "Included:"), so
+     * they stay readable over the theme's background image. A theme that defines --acore-surface (the ACore Development
+     * theme, light and dark) gets its own surface color instead.
+     */
+    public static function panelBackground(): void {
+        static $styled = false;
+        if ($styled) {
+            return;
+        }
+        $styled = true;
+        echo '<style>
+            .acore-service-includes, .acore-char-blocked, .acore-char-races { background-color: var(--acore-surface, rgba(0, 0, 0, .7)); }
+        </style>';
+    }
+
     public static function blockedCharacterRows($characters, array $reasons): void {
+        self::panelBackground();
         static $styled = false;
         if (!$styled) {
             $styled = true;
             echo '<style>
                 .acore-char-blocked { margin: 0.75em 0 1.25em; padding: 12px 16px; max-width: 760px; border: 1px solid rgba(255, 121, 97, 0.3);
-                    border-left: 4px solid #ff7961; border-radius: 6px; background: rgba(255, 121, 97, 0.07); }
+                    border-left: 4px solid #ff7961; border-radius: 6px; }
                 .acore-char-blocked-title { margin: 0 0 10px; font-weight: 600; color: #ff7961; }
                 .acore-char-blocked-grid { display: grid; grid-template-columns: auto auto 1fr; column-gap: 12px; row-gap: 10px; align-items: center; }
                 .acore-char-blocked-row { display: contents; }
@@ -387,7 +404,8 @@ class FieldElements {
         if (empty($notes)) {
             return;
         }
-        $style = 'margin: 0.75em 0; padding: 8px 12px; border-left: 4px solid #5865f2; border-radius: 4px; background: rgba(88, 101, 242, 0.1);';
+        self::panelBackground();
+        $style = 'margin: 0.75em 0; padding: 8px 12px; border-left: 4px solid #5865f2; border-radius: 4px;';
         foreach ($notes as $noteSku => $text) {
             echo '<div class="acore-service-includes" data-sku="' . esc_attr($noteSku) . '" style="' . $style . '"' . ($isVariable ? ' hidden' : '') . '>'
                 . '<strong>' . esc_html__('Included:', 'acore-wp-plugin') . '</strong> ' . $text . '</div>';
