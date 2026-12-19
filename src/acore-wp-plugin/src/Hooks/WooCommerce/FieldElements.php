@@ -199,7 +199,7 @@ class FieldElements {
                 .acore-char-picker .acore-char-picker-btn:hover { border-color: currentColor; }
                 .acore-char-picker .acore-char-picker-btn:focus-visible { outline: 2px solid currentColor; outline-offset: 1px; }
                 .acore-char-picker-current { display: block; flex: 1; min-width: 0; }
-                .acore-char-picker-caret { flex: none; width: 0; height: 0; margin: 0.3em 0 0 0.25em; align-self: center;
+                .acore-char-picker-caret { flex: none; width: 0; height: 0; margin-left: 0.25em; align-self: center;
                     border: 0.3em solid transparent; border-bottom: 0; border-top-color: currentColor; }
                 /* The open list covers page content, so it gets the page's background (set by the script), slightly see-through. */
                 .acore-char-picker-list { position: absolute; z-index: 100; left: 0; right: 0; top: calc(100% + 2px); margin: 0; padding: 4px;
@@ -210,8 +210,9 @@ class FieldElements {
                 .acore-char-picker-list[hidden] { display: none; }
                 .acore-char-picker-list li { margin: 0 0 4px; padding: 4px 8px; border-radius: 3px; cursor: pointer; list-style: none; }
                 .acore-char-picker-list li:last-child { margin-bottom: 0; }
-                .acore-char-picker-list li:hover, .acore-char-picker-list li:focus { background: color-mix(in srgb, currentColor 15%, transparent); outline: none; }
                 .acore-char-picker-list li[aria-selected="true"] { background: color-mix(in srgb, currentColor 10%, transparent); }
+                .acore-char-picker-list li:hover, .acore-char-picker-list li:focus { background: color-mix(in srgb, currentColor 15%, transparent); outline: none; }
+                .acore-char-picker-list li:focus-visible { outline: 2px solid currentColor; outline-offset: 1px; }
                 .acore-char-picker-list li[aria-disabled="true"] { opacity: 0.45; cursor: not-allowed; }
                 .acore-char-picker-item { display: flex; align-items: center; gap: 8px; min-width: 0; }
                 .acore-char-picker-name { font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
