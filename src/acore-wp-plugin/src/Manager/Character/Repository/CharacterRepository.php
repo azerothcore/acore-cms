@@ -57,7 +57,18 @@ class CharacterRepository extends AcoreRepository {
      * @return ACore\Manager\Character\Entity\CharacterEntity
      */
     public function findOneByName($name) {
-        return parent::findOneByName($name);
+        return parent::findOneByName(self::normalizeName($name));
+    }
+
+    /**
+     * Character names are stored with only the first letter in uppercase and
+     * compared case-sensitively, so "forc" doesn't match "Forc".
+     *
+     * @param string $name
+     * @return string
+     */
+    public static function normalizeName($name) {
+        return mb_convert_case(trim((string) $name), MB_CASE_TITLE, 'UTF-8');
     }
 
 }

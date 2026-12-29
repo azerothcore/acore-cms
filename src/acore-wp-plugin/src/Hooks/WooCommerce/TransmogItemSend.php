@@ -193,6 +193,7 @@ class TransmogItemSend extends \ACore\Lib\WpClass {
             }
 
             $guid = $char->getGuid();
+            $name = $char->getName();
         } else {
             $guid = intval($_REQUEST['acore_char_sel']);
             if ($guid === 0) {
