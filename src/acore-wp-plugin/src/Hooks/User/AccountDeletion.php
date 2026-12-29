@@ -261,6 +261,12 @@ function acore_delete_account_block_reason(\WP_User $user, ?array $gameAccount):
         return __('Game accounts with GM access cannot be deleted from here. Ask an administrator.', 'acore-wp-plugin');
     }
 
+    // A scheduled deletion lets a banned player log in, so it can't be started during a ban.
+    // One scheduled before the ban still goes on.
+    if (!acore_delete_account_due_at($user->ID) && acore_has_active_game_ban($user)) {
+        return __('Your account is banned. Ask an administrator to delete it.', 'acore-wp-plugin');
+    }
+
     return null;
 }
 
@@ -688,11 +694,11 @@ function acore_handle_delete_account()
 
     try {
         $gameAccount = acore_delete_account_get_game_account($user);
+        $blockReason = acore_delete_account_block_reason($user, $gameAccount);
     } catch (\Throwable $e) {
         $fail(__('The game database cannot be reached right now. Nothing was deleted, please try again later.', 'acore-wp-plugin'));
     }
 
-    $blockReason = acore_delete_account_block_reason($user, $gameAccount);
     if ($blockReason) {
         $fail($blockReason);
     }
