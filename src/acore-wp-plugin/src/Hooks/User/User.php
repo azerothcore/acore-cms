@@ -314,9 +314,17 @@ add_action('wp_login', function ($user_login, $user) {
 // while wp-login.php sends it as "redirect_to". Must run before WP 2FA's own wp_login hook (priority 20).
 // No check of the address here, WP 2FA opens it with wp_safe_redirect().
 add_action('wp_login', function () {
-    if (empty($_REQUEST['redirect']) && !empty($_REQUEST['redirect_to'])) {
-        $_REQUEST['redirect'] = $_REQUEST['redirect_to'];
+    if (!empty($_REQUEST['redirect']) || empty($_REQUEST['redirect_to'])) {
+        return;
     }
+
+    // wp-login.php sends admin_url() when no page was asked for. On a multisite WP 2FA only knows
+    // network_admin_url() as that default, so it would open the dashboard instead of the profile.
+    if (wp_unslash($_REQUEST['redirect_to']) === admin_url()) {
+        return;
+    }
+
+    $_REQUEST['redirect'] = $_REQUEST['redirect_to'];
 });
 
 add_action('graphql_login_after_authenticate', function($user_data, $slug, $input) {
