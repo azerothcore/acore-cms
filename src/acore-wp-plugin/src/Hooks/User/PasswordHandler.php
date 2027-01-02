@@ -52,7 +52,7 @@ function acore_process_security_password() {
 
     $validation = UserValidator::validatePassword($newPass);
     if ($validation !== true) {
-        acore_pw_set_message($user->ID, 'error', $validation);
+        acore_pw_set_message($user->ID, 'error', wp_strip_all_tags($validation));
         wp_redirect($security_url);
         exit;
     }
