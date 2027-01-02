@@ -40,8 +40,8 @@ function acore_dark_mode_body_class($classes) {
 add_action('admin_enqueue_scripts', __NAMESPACE__ . '\acore_dark_mode_enqueue');
 
 function acore_dark_mode_enqueue() {
-    wp_enqueue_style('acore-css', ACORE_URL_PLG . 'web/assets/css/main.css', [], '3.0');
-    wp_enqueue_style('acore-dark-mode', ACORE_URL_PLG . 'web/assets/css/dark-mode.css', ['acore-css'], '3.7');
+    wp_enqueue_style('acore-css', ACORE_URL_PLG . 'web/assets/css/main.css', [], '3.1');
+    wp_enqueue_style('acore-dark-mode', ACORE_URL_PLG . 'web/assets/css/dark-mode.css', ['acore-css'], '3.8');
     // Central light/dark theme layer (edit colours here). Loaded last so it wins.
     wp_enqueue_style('acore-theme', ACORE_URL_PLG . 'web/assets/css/theme.css', ['acore-dark-mode'], '5.3');
 

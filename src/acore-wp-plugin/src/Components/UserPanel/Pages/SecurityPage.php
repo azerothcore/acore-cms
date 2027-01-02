@@ -5,8 +5,9 @@ $user = wp_get_current_user();
 $changedLabel = $passwordChangedAt
     ? \ACore\Hooks\User\acore_format_connection_date($passwordChangedAt)
     : __('Never', 'acore-wp-plugin');
-$expandOnLoad = !empty($passwordMessage);
+$expandOnLoad = !empty($passwordMessage) && $passwordMessage['type'] === 'error';
 $passwordMaxLength = \ACore\Manager\UserValidator::PASSWORD_LENGTH;
+$passwordMinLength = \ACore\Manager\UserValidator::PASSWORD_MIN_LENGTH;
 ?>
 
 <div class="wrap" id="acore-security-page">
@@ -19,7 +20,8 @@ $passwordMaxLength = \ACore\Manager\UserValidator::PASSWORD_LENGTH;
         <div class="inside">
 
             <?php if (!empty($passwordMessage)): ?>
-                <div class="notice notice-<?= esc_attr($passwordMessage['type']) ?> inline" style="margin:0 0 16px;">
+                <?php /* No WordPress "notice" class: some sites hide those for players, and this message must stay visible. */ ?>
+                <div class="acore-form-message acore-form-message-<?= esc_attr($passwordMessage['type']) ?>" role="<?= $passwordMessage['type'] === 'error' ? 'alert' : 'status' ?>">
                     <p><?= esc_html($passwordMessage['text']) ?></p>
                 </div>
             <?php endif; ?>
@@ -44,11 +46,13 @@ $passwordMaxLength = \ACore\Manager\UserValidator::PASSWORD_LENGTH;
                             <td>
                                 <div class="acore-pw-field">
                                     <input type="password" name="acore_old_pass" id="acore_old_pass"
-                                        class="regular-text" autocomplete="current-password" />
+                                        class="regular-text" autocomplete="current-password"
+                                        aria-describedby="acore_old_pass_error" />
                                     <button type="button" class="acore-pw-toggle button" aria-label="<?php _e('Show password', 'acore-wp-plugin'); ?>">
                                         <span class="dashicons dashicons-visibility"></span>
                                     </button>
                                 </div>
+                                <p class="acore-field-error" id="acore_old_pass_error" role="alert" hidden></p>
                             </td>
                         </tr>
                         <tr>
@@ -60,11 +64,12 @@ $passwordMaxLength = \ACore\Manager\UserValidator::PASSWORD_LENGTH;
                                     <input type="password" name="acore_new_pass" id="acore_new_pass"
                                         class="regular-text" autocomplete="new-password"
                                         maxlength="<?= (int) $passwordMaxLength ?>"
-                                        aria-describedby="acore-password-length-description" />
+                                        aria-describedby="acore-password-length-description acore_new_pass_error" />
                                     <button type="button" class="acore-pw-toggle button" aria-label="<?php _e('Show password', 'acore-wp-plugin'); ?>">
                                         <span class="dashicons dashicons-visibility"></span>
                                     </button>
                                 </div>
+                                <p class="acore-field-error" id="acore_new_pass_error" role="alert" hidden></p>
                                 <p class="description" id="acore-password-length-description">
                                     <?php printf(esc_html__('Maximum %d characters.', 'acore-wp-plugin'), (int) $passwordMaxLength); ?>
                                 </p>
@@ -79,11 +84,12 @@ $passwordMaxLength = \ACore\Manager\UserValidator::PASSWORD_LENGTH;
                                     <input type="password" name="acore_confirm_pass" id="acore_confirm_pass"
                                         class="regular-text" autocomplete="new-password"
                                         maxlength="<?= (int) $passwordMaxLength ?>"
-                                        aria-describedby="acore-password-length-description" />
+                                        aria-describedby="acore-password-length-description acore_confirm_pass_error" />
                                     <button type="button" class="acore-pw-toggle button" aria-label="<?php _e('Show password', 'acore-wp-plugin'); ?>">
                                         <span class="dashicons dashicons-visibility"></span>
                                     </button>
                                 </div>
+                                <p class="acore-field-error" id="acore_confirm_pass_error" role="alert" hidden></p>
                             </td>
                         </tr>
                     </table>
@@ -536,6 +542,48 @@ $passwordMaxLength = \ACore\Manager\UserValidator::PASSWORD_LENGTH;
     var cancel = document.getElementById('acore-cancel-password-btn');
     if (btn)    btn.addEventListener('click',    function(){ wrap.style.display = ''; });
     if (cancel) cancel.addEventListener('click', function(){ wrap.style.display = 'none'; });
+
+    /* Password form checks, the server repeats them all */
+    var form = document.getElementById('acore-password-form');
+    if (form) {
+        var oldPass     = document.getElementById('acore_old_pass');
+        var newPass     = document.getElementById('acore_new_pass');
+        var confirmPass = document.getElementById('acore_confirm_pass');
+        var fields      = [oldPass, newPass, confirmPass];
+
+        var setFieldError = function(input, text){
+            var error = document.getElementById(input.id + '_error');
+            error.textContent = text;
+            error.hidden = text === '';
+            input.setAttribute('aria-invalid', text === '' ? 'false' : 'true');
+        };
+
+        fields.forEach(function(input){
+            input.addEventListener('input', function(){ setFieldError(input, ''); });
+        });
+
+        form.addEventListener('submit', function(event){
+            fields.forEach(function(input){ setFieldError(input, ''); });
+
+            if (oldPass.value === '') {
+                setFieldError(oldPass, '<?php echo esc_js(__('Please enter your current password.', 'acore-wp-plugin')); ?>');
+            }
+            if (newPass.value.length < <?= (int) $passwordMinLength ?>) {
+                setFieldError(newPass, '<?php echo esc_js(sprintf(__('Please use at least %d characters.', 'acore-wp-plugin'), $passwordMinLength)); ?>');
+            } else if (newPass.value === oldPass.value) {
+                setFieldError(newPass, '<?php echo esc_js(__('New password must be different from your current password.', 'acore-wp-plugin')); ?>');
+            }
+            if (newPass.value !== confirmPass.value) {
+                setFieldError(confirmPass, '<?php echo esc_js(__('New passwords do not match.', 'acore-wp-plugin')); ?>');
+            }
+
+            var firstInvalid = form.querySelector('[aria-invalid="true"]');
+            if (firstInvalid) {
+                event.preventDefault();
+                firstInvalid.focus();
+            }
+        });
+    }
 
     /* Show/hide password toggles */
     document.querySelectorAll('.acore-pw-toggle').forEach(function(toggle){

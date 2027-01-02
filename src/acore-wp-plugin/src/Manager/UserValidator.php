@@ -19,24 +19,28 @@ class UserValidator {
 
     public static function validatePassword($password)
     {
-        if (strlen($password) > UserValidator::PASSWORD_LENGTH) {
+        // Count characters, not bytes: "ä" is two bytes.
+        $length = mb_strlen($password, 'UTF-8');
+        if ($length > UserValidator::PASSWORD_LENGTH) {
             return sprintf(
                 __("Password is too long (%s), please use %s characters or fewer", 'acore_wp_plugin'),
-                strlen($password), UserValidator::PASSWORD_LENGTH
+                $length, UserValidator::PASSWORD_LENGTH
             );
         }
 
-        if (strlen($password) < UserValidator::PASSWORD_MIN_LENGTH) {
+        if ($length < UserValidator::PASSWORD_MIN_LENGTH) {
             return sprintf(
-                __("Password is too short (%s), please use more then 4 characters", 'acore_wp_plugin'),
-                strlen($password)
+                __("Password is too short (%s), please use at least %s characters", 'acore_wp_plugin'),
+                $length, UserValidator::PASSWORD_MIN_LENGTH
             );
         }
 
         $match = [];
         preg_match( UserValidator::PASSWORD_VALID_CHARS, $password, $match );
         if (!isset($match[0]) || empty($match[0]) || $match[0] !== $password) {
-            $invalidChars = str_split(preg_replace(UserValidator::PASSWORD_VALID_CHARS, '', $password));
+            // Split by character, not by byte: esc_html() returns an empty string for broken UTF-8.
+            $invalidChars = preg_split('//u', preg_replace(UserValidator::PASSWORD_VALID_CHARS, '', $password), -1, PREG_SPLIT_NO_EMPTY) ?: [];
+            $invalidChars = str_replace(' ', __('space', 'acore_wp_plugin'), array_unique($invalidChars));
             return sprintf(
                 __("Password has the following invalid characters: <b>%s</b>", 'acore_wp_plugin'),
                 implode(' ', $invalidChars)

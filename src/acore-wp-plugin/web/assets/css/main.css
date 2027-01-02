@@ -784,3 +784,52 @@ body.profile-php .form-table td {
     opacity: 0.6;
     cursor: not-allowed;
 }
+
+/* start form messages */
+.acore-form-message {
+    margin: 0 0 16px;
+    padding: 1px 12px;
+    background: #fff;
+    border: 1px solid #c3c4c7;
+    border-left: 4px solid #72aee6;
+}
+
+.acore-form-message p {
+    margin: 0.5em 0;
+}
+
+.acore-form-message-success {
+    border-left-color: #00a32a;
+}
+
+.acore-form-message-error {
+    border-left-color: #d63638;
+}
+
+.acore-field-error {
+    margin: 6px 0 0;
+    color: #d63638;
+}
+
+#acore-password-form input[aria-invalid="true"] {
+    border-color: #d63638;
+}
+/* end form messages */
+
+/* start password field with its show/hide button */
+.acore-pw-field {
+    display: flex;
+    gap: 4px;
+    max-width: 410px;
+}
+
+.acore-pw-field input {
+    flex: 1;
+    min-width: 0;
+}
+
+.acore-pw-field .acore-pw-toggle {
+    flex-shrink: 0;
+    margin: 0;
+}
+/* end password field with its show/hide button */
