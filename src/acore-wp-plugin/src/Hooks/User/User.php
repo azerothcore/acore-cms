@@ -310,6 +310,15 @@ add_action('wp_login', function ($user_login, $user) {
     create_account_if_not_exists($user, $_POST['pwd']);
 }, 10, 2);
 
+// With WooCommerce active, WP 2FA reads the page to open after the code from "redirect",
+// while wp-login.php sends it as "redirect_to". Must run before WP 2FA's own wp_login hook (priority 20).
+// No check of the address here, WP 2FA opens it with wp_safe_redirect().
+add_action('wp_login', function () {
+    if (empty($_REQUEST['redirect']) && !empty($_REQUEST['redirect_to'])) {
+        $_REQUEST['redirect'] = $_REQUEST['redirect_to'];
+    }
+});
+
 add_action('graphql_login_after_authenticate', function($user_data, $slug, $input) {
     if (!($user_data instanceof \WP_User)) {
         return;
