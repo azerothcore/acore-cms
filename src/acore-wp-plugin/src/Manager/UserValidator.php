@@ -19,13 +19,6 @@ class UserValidator {
 
     public static function validatePassword($password)
     {
-        if (strlen($password) > UserValidator::PASSWORD_LENGTH) {
-            return sprintf(
-                __("Password is too long (%s), please use %s characters or fewer", 'acore_wp_plugin'),
-                strlen($password), UserValidator::PASSWORD_LENGTH
-            );
-        }
-
         if (strlen($password) < UserValidator::PASSWORD_MIN_LENGTH) {
             return sprintf(
                 __("Password is too short (%s), please use at least %s characters", 'acore_wp_plugin'),
@@ -42,6 +35,14 @@ class UserValidator {
             return sprintf(
                 __("Password has the following invalid characters: <b>%s</b>", 'acore_wp_plugin'),
                 implode(' ', $invalidChars)
+            );
+        }
+
+        // Comes after the character check: strlen() counts bytes, so "ä" would count twice.
+        if (strlen($password) > UserValidator::PASSWORD_LENGTH) {
+            return sprintf(
+                __("Password is too long (%s), please use %s characters or fewer", 'acore_wp_plugin'),
+                strlen($password), UserValidator::PASSWORD_LENGTH
             );
         }
 
