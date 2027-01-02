@@ -815,3 +815,21 @@ body.profile-php .form-table td {
     border-color: #d63638;
 }
 /* end form messages */
+
+/* start password field with its show/hide button */
+.acore-pw-field {
+    display: flex;
+    gap: 4px;
+    max-width: 410px;
+}
+
+.acore-pw-field input {
+    flex: 1;
+    min-width: 0;
+}
+
+.acore-pw-field .acore-pw-toggle {
+    flex-shrink: 0;
+    margin: 0;
+}
+/* end password field with its show/hide button */
